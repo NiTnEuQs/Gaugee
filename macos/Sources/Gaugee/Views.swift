@@ -160,7 +160,7 @@ struct MainView: View {
         Group {
             Picker("Écran", selection: Binding(get: { OverlayPanel.target(model.settings).identifier }, set: { model.settings.screen = $0 })) {
                 ForEach(model.screens, id: \.identifier) { s in
-                    Text("\(s.localizedName) · \(Int(s.frame.width)) × \(Int(s.frame.height))").tag(s.identifier)
+                    Text(verbatim: "\(s.localizedName) · \(Int(s.frame.width)) × \(Int(s.frame.height))").tag(s.identifier)
                 }
             }
             HStack(alignment: .center) {
