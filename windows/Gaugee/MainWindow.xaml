@@ -121,7 +121,7 @@
           <CheckBox x:Name="OverlayOn" Content="Afficher l'indicateur au premier plan" Checked="OnChanged" Unchecked="OnChanged"/>
           <Grid IsEnabled="{Binding IsChecked, ElementName=OverlayOn}" Margin="0,12,0,0">
             <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="220"/></Grid.ColumnDefinitions>
-            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
             <TextBlock Text="Écran" VerticalAlignment="Center"/>
             <ComboBox x:Name="Screens" Grid.Column="1"
                       SelectionChanged="OnChanged" AutomationProperties.Name="Écran"/>
@@ -145,8 +145,18 @@
               <RadioButton x:Name="HorizontalLayout" Content="Horizontale" GroupName="Layout" MinWidth="0" Margin="0,0,16,0"/>
               <RadioButton x:Name="VerticalLayout" Content="Verticale" GroupName="Layout" MinWidth="0" Checked="OnChanged" Unchecked="OnChanged"/>
             </StackPanel>
-            <TextBlock Grid.Row="4" Text="Opacité" VerticalAlignment="Center"/>
-            <DockPanel Grid.Row="4" Grid.Column="1">
+            <CheckBox x:Name="NamesOn" Grid.Row="4" Grid.ColumnSpan="2" Content="Afficher le nom des appareils" Margin="0,0,0,8"
+                      Checked="OnChanged" Unchecked="OnChanged"/>
+            <TextBlock Grid.Row="5" Text="Longueur maximale du nom" VerticalAlignment="Center" Margin="0,0,12,12"/>
+            <DockPanel Grid.Row="5" Grid.Column="1" Margin="0,0,0,12" IsEnabled="{Binding IsChecked, ElementName=NamesOn}">
+              <TextBlock DockPanel.Dock="Right" Width="46" TextAlignment="Right" VerticalAlignment="Center"
+                         Text="{Binding Value, ElementName=NameSlider, StringFormat={}{0:0} px}"/>
+              <Slider x:Name="NameSlider" Minimum="40" Maximum="300" SmallChange="10" LargeChange="20" TickFrequency="10" IsSnapToTickEnabled="True"
+                      VerticalAlignment="Center" ValueChanged="OnChanged" ToolTip="Un nom plus long est coupé et finit par « … »."
+                      AutomationProperties.Name="Longueur maximale du nom"/>
+            </DockPanel>
+            <TextBlock Grid.Row="6" Text="Opacité" VerticalAlignment="Center"/>
+            <DockPanel Grid.Row="6" Grid.Column="1">
               <TextBlock DockPanel.Dock="Right" Width="46" TextAlignment="Right" VerticalAlignment="Center"
                          Text="{Binding Value, ElementName=OpacitySlider, StringFormat={}{0:0} %}"/>
               <Slider x:Name="OpacitySlider" Minimum="20" Maximum="100" SmallChange="5" LargeChange="10" VerticalAlignment="Center"

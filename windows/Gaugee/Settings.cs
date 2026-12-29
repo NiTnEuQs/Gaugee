@@ -16,6 +16,8 @@ class Settings
     public int Margin { get; set; } = 8;             // écart avec les bords de l'écran, en pixels
     public bool Vertical { get; set; }               // appareils empilés plutôt que côte à côte
     public double Opacity { get; set; } = 0.9;
+    public bool Names { get; set; } = true;          // nom des appareils à côté de leur icône, dans l'indicateur
+    public int NameWidth { get; set; } = 100;        // au-delà, le nom finit par « … » ; en pixels
     public List<string> Order { get; set; } = new();     // ordre choisi ; les appareils inconnus vont à la fin
     public HashSet<string> Hidden { get; set; } = new(); // appareils décochés
     public HashSet<string> Awake { get; set; } = new();  // sorties audio à garder éveillées
@@ -53,6 +55,7 @@ class Settings
         s.Y = s.Y is { } y ? Math.Clamp(y, 0, 1) : null;
         s.Margin = Math.Clamp(s.Margin, 0, 60);
         s.Opacity = Math.Clamp(s.Opacity, 0.2, 1);
+        s.NameWidth = Math.Clamp(s.NameWidth, 40, 300);
         s.Hidden ??= new();
         s.Order ??= new();
         s.Awake ??= new();

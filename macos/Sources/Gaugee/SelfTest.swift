@@ -87,8 +87,8 @@ enum SelfTest {
         check(VolumeDrag.target(50, 20, 900, 900) == 70 && VolumeDrag.target(50, -80, 900, 900) == 0 && VolumeDrag.target(40, 30, 900, 30) == 100 && VolumeDrag.target(40, 0, 0, 0) == 40, "Réglage du volume")
         check(OverlayPanel.snap(24, 1000) == 0 && OverlayPanel.snap(976, 1000) == 1 && OverlayPanel.snap(250, 1000) == 0.25 && OverlayPanel.snap(100, -5) == 0, "Aimant")
         check(Settings.merge(order: ["a", "absent", "b"], shown: ["b", "a", "c"]) == ["b", "absent", "a", "c"], "Ordre")
-        let loaded = try? JSONDecoder().decode(Settings.self, from: Data(#"{"margin":-5,"opacity":0,"x":0.3,"y":9,"awakeLevels":{"a":99}}"#.utf8))
-        check(loaded?.margin == 0 && loaded?.opacity == 0.2 && loaded?.y == 1 && loaded?.cell == nil && loaded?.awakeLevel("a") == 40 && loaded?.awakeLevel("b") == 10 && Settings().cell == 2, "Réglages")
+        let loaded = try? JSONDecoder().decode(Settings.self, from: Data(#"{"nameWidth":9999,"margin":-5,"opacity":0,"x":0.3,"y":9,"awakeLevels":{"a":99}}"#.utf8))
+        check(loaded?.margin == 0 && loaded?.opacity == 0.2 && loaded?.y == 1 && loaded?.cell == nil && loaded?.awakeLevel("a") == 40 && loaded?.awakeLevel("b") == 10 && Settings().cell == 2 && loaded?.names == true && loaded?.nameWidth == 300 && Settings().nameWidth == 100, "Réglages")
         let tone = Speakers.Tone(rate: 48000, signal: Signal(level: 10, high: true))
         let sound = (0..<48000).map { _ in tone.next() }
         check(abs(sound[0]) < 0.001 && (sound.max() ?? 0) > 0.095 && (sound.max() ?? 1) <= 0.1, "Son anti-veille")
@@ -107,6 +107,7 @@ enum SelfTest {
         var settings = Settings()
         settings.volumes = ["speakers", "claude:300"]
         settings.awake = ["speakers"]
+        settings.names = false // indicateur étroit, pour le déplacer librement même sur un petit écran
         let model = AppModel(settings: settings, persistent: false)
         model.display([
             Device(id: "m", name: "MX Master 3", kind: .mouse, connection: "Sans fil (récepteur USB)", battery: Battery(percent: 55)),
@@ -148,9 +149,21 @@ enum SelfTest {
             Agent(id: "b", name: "api-25", details: "Claude Code · attend votre autorisation · api", waiting: true),
             Agent(id: "a", name: "Refonte du site", details: "Claude Code · au travail · Site", waiting: false)
         ], status: "1 agent au travail, 1 agent vous attend.")
+        settle()
+        let agents = overlay.frame.width
+        check(agents > width + 100, "Agents dans l'indicateur")
         model.display(update: update)
         settle()
-        check(overlay.frame.width > width + 100, "Agents dans l'indicateur")
+        let updated = overlay.frame.width
+        check(updated > agents + 20, "Mise à jour signalée dans l'indicateur")
+        func named(_ limit: Double) -> CGFloat {
+            (model.settings.names, model.settings.nameWidth) = (true, limit)
+            settle()
+            return overlay.frame.width
+        }
+        // Quatre noms (souris, manette, casque, enceintes) coupés à 40 points, avec leur écart de 7.
+        let all = named(300), cut = named(40), normal = named(100)
+        check(abs(cut - updated - 188) <= 4 && cut < normal && normal < all, "Noms coupés : \(updated), \(cut), \(normal), \(all)")
 
         if let folder = CommandLine.arguments.last, folder != "--selftest" {
             func draw(_ view: NSView, _ name: String) {
@@ -158,7 +171,7 @@ enum SelfTest {
                 view.cacheDisplay(in: view.bounds, to: image)
                 try? image.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: folder).appendingPathComponent(name))
             }
-            window.setContentSize(NSSize(width: 540, height: 1260))
+            window.setContentSize(NSSize(width: 540, height: 1320))
             let flyout = NSWindow(contentRect: .zero, styleMask: [.titled], backing: .buffered, defer: false)
             flyout.contentView = NSHostingView(rootView: FlyoutView(model: model, open: {}, quit: {}))
             flyout.setContentSize(flyout.contentView!.fittingSize)

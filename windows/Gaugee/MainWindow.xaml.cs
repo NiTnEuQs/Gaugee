@@ -30,6 +30,8 @@ public partial class MainWindow : Window
         };
         MarginSlider.Value = settings.Margin;
         OpacitySlider.Value = settings.Opacity * 100;
+        NamesOn.IsChecked = settings.Names;
+        NameSlider.Value = settings.NameWidth;
         OverlayOn.IsChecked = settings.OverlayEnabled;
         AgentsOn.IsChecked = settings.Agents;
         AutoUpdate.IsChecked = settings.AutoUpdate;
@@ -149,6 +151,8 @@ public partial class MainWindow : Window
         if (sender == PositionGrid && PositionGrid.SelectedIndex >= 0) (settings.Position, settings.X, settings.Y) = (PositionGrid.SelectedIndex, null, null);
         settings.Margin = (int)MarginSlider.Value;
         settings.Vertical = VerticalLayout.IsChecked == true;
+        settings.Names = NamesOn.IsChecked == true;
+        settings.NameWidth = (int)NameSlider.Value;
         settings.Opacity = OpacitySlider.Value / 100;
         settings.Save();
     }

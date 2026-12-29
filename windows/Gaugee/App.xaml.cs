@@ -28,7 +28,7 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
-        if (e.Args.Contains("--selftest")) { Shutdown(SelfTest.Run()); return; }
+        if (e.Args.Contains("--selftest")) { Shutdown(SelfTest.Run(e.Args.SkipWhile(a => a != "--selftest").ElementAtOrDefault(1))); return; }
 
         // Une seule instance : un second lancement ouvre la fenêtre de la première.
         showSignal = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\Gaugee.Show", out bool first);
@@ -200,6 +200,7 @@ public partial class App : Application
         var action = update is null ? null : (update.Url is null ? "Voir la " : "Installer la ") + update.Version;
         main.ShowUpdate(message ?? Updates.Status(update, autoUpdate, settings.UpdateTried), action ?? "Rechercher", updating);
         flyout.ShowUpdate(action, updating);
+        overlay.ShowUpdate(update?.Version);
     }
 
     async void Refresh()

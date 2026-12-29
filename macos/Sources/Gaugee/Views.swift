@@ -217,6 +217,9 @@ struct MainView: View {
                 Text("Verticale").tag(true)
             }
             .pickerStyle(.radioGroup).horizontalRadioGroupLayout()
+            Toggle("Afficher le nom des appareils", isOn: $model.settings.names).toggleStyle(.checkbox)
+            slider("Longueur maximale", Binding(get: { model.settings.nameWidth }, set: { model.settings.nameWidth = $0.rounded() }), 40...300, "px")
+                .help("Un nom plus long est coupé et finit par « … ».").disabled(!model.settings.names)
             slider("Opacité", Binding(get: { model.settings.opacity * 100 }, set: { model.settings.opacity = $0 / 100 }), 20...100, "%")
         }
         .disabled(!model.settings.overlayEnabled)
