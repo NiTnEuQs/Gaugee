@@ -13,7 +13,7 @@ public partial class MainWindow : Window
     Forms.Screen[] screens = Array.Empty<Forms.Screen>(); // même ordre que la liste déroulante
     bool loading = true;
 
-    internal event Action? DevicesChanged, SignedIn;
+    internal event Action? DevicesChanged, SignedIn, UpdateRequested;
     readonly HashSet<string> signingIn = new(); // connexions en cours
 
     internal MainWindow(Settings settings)
@@ -32,6 +32,7 @@ public partial class MainWindow : Window
         OpacitySlider.Value = settings.Opacity * 100;
         OverlayOn.IsChecked = settings.OverlayEnabled;
         AgentsOn.IsChecked = settings.Agents;
+        AutoUpdate.IsChecked = settings.AutoUpdate;
         (settings.Vertical ? VerticalLayout : HorizontalLayout).IsChecked = true;
         try
         {
@@ -106,7 +107,12 @@ public partial class MainWindow : Window
     void OnLink(object sender, System.Windows.Navigation.RequestNavigateEventArgs e)
     {
         e.Handled = true;
-        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(e.Uri.AbsoluteUri) { UseShellExecute = true })?.Dispose(); }
+        OpenPage(e.Uri.AbsoluteUri);
+    }
+
+    internal static void OpenPage(string url)
+    {
+        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true })?.Dispose(); }
         catch (Win32Exception) { } // aucun navigateur par défaut
     }
 
@@ -121,6 +127,15 @@ public partial class MainWindow : Window
         AgentStatus.Visibility = status == "" ? Visibility.Collapsed : Visibility.Visible;
     }
 
+    internal void ShowUpdate(string status, string action, bool busy)
+    {
+        UpdateStatus.Text = status;
+        UpdateAction.Content = action;
+        UpdateAction.IsEnabled = !busy;
+    }
+
+    void OnUpdate(object sender, RoutedEventArgs e) => UpdateRequested?.Invoke();
+
     internal void ShowError(string message) => Status.Text = message;
 
     void OnChanged(object sender, RoutedEventArgs e)
@@ -128,6 +143,7 @@ public partial class MainWindow : Window
         if (loading) return;
         settings.OverlayEnabled = OverlayOn.IsChecked == true;
         settings.Agents = AgentsOn.IsChecked == true;
+        settings.AutoUpdate = AutoUpdate.IsChecked == true;
         // Ne mémorise l'écran que sur choix explicite, pour y revenir s'il est débranché puis rebranché.
         if (sender == Screens && Screens.SelectedIndex >= 0) settings.Screen = screens[Screens.SelectedIndex].DeviceName;
         if (sender == PositionGrid && PositionGrid.SelectedIndex >= 0) (settings.Position, settings.X, settings.Y) = (PositionGrid.SelectedIndex, null, null);

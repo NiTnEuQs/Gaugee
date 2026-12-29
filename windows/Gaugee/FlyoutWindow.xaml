@@ -7,6 +7,7 @@
             BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}">
       <DockPanel LastChildFill="False">
         <Button Content="Ouvrir" Click="OnOpen"/>
+        <Button x:Name="UpdateAction" Margin="8,0,0,0" Click="OnUpdate" Visibility="Collapsed"/>
         <Button Content="Quitter" DockPanel.Dock="Right" Click="OnQuit"/>
       </DockPanel>
     </Border>

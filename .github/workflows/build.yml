@@ -23,7 +23,7 @@ jobs:
         run: |
           $p = Start-Process windows\dist\Gaugee.exe --selftest -Wait -PassThru
           if ($p.ExitCode) { throw "Self-test $($p.ExitCode) failed" }
-      - name: Upgrade from Pereeph, launch, uninstall
+      - name: Upgrade from Pereeph, launch, update, uninstall
         run: ./windows/test-setup.ps1 -Screenshot "$env:RUNNER_TEMP\windows.png"
       - uses: actions/upload-artifact@v4
         with:
@@ -59,6 +59,8 @@ jobs:
           pgrep -x Gaugee
           screencapture -x "$RUNNER_TEMP/shots/bureau.png" || true
           pkill -x Gaugee
+      - name: Automatic update
+        run: ./macos/test-update.sh
       - uses: actions/upload-artifact@v4
         with:
           name: Gaugee-macOS

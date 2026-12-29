@@ -125,6 +125,19 @@ struct MainView: View {
                 Section {
                     Toggle("Ouvrir à la connexion", isOn: Binding(get: { model.launchAtLogin }, set: { model.launchAtLogin = $0 }))
                 } header: { title("Démarrage") }
+
+                Section {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Toggle("Installer automatiquement les mises à jour", isOn: $model.settings.autoUpdate).toggleStyle(.checkbox)
+                                .help("Gaugee redémarre alors tout seul, quand cette fenêtre est fermée.")
+                            note(model.updateStatus)
+                        }
+                        Spacer()
+                        Button(model.updateAction ?? "Rechercher") { if model.update == nil { model.checkUpdates() } else { model.installUpdate() } }
+                            .disabled(model.updating)
+                    }
+                } header: { title("Mises à jour") }
             }
             .listStyle(.inset)
             Text("Gaugee " + Subscriptions.version).font(.system(size: 11)).foregroundColor(.secondary).padding(.vertical, 6)
@@ -239,6 +252,7 @@ struct FlyoutView: View {
             Divider()
             HStack {
                 Button("Ouvrir", action: open)
+                if let action = model.updateAction { Button(action) { model.installUpdate() }.disabled(model.updating) }
                 Spacer()
                 Button("Quitter", action: quit)
             }

@@ -14,7 +14,9 @@ public partial class App : Application
     List<DeviceRow> rows = new(), subscriptions = new();
     List<Agent> agents = new();
     readonly Speakers speakers = new();
-    bool scanning, scanAgain, asking, askAgain, guarding, guardAgain, speakersFailed, readingAgents, agentsOn;
+    bool scanning, scanAgain, asking, askAgain, guarding, guardAgain, speakersFailed, readingAgents, agentsOn, updating, autoUpdate;
+    Update? update;
+    DispatcherTimer updateTimer = null!;
     MainWindow main = null!;
     FlyoutWindow flyout = null!;
     OverlayWindow overlay = null!;
@@ -45,11 +47,14 @@ public partial class App : Application
             overlay.Apply(AllRows());
             KeepSpeakersAwake();
             if (settings.Agents != agentsOn) ReadAgents();
+            if (settings.AutoUpdate != autoUpdate && !updating) ShowUpdate();
         };
         overlay.Moved += main.LoadPlacement;
         overlay.OpenRequested += ShowMain;
         main.DevicesChanged += Refresh;
         main.SignedIn += ReadSubscriptions;
+        main.UpdateRequested += () => { if (update is null) CheckUpdates(); else InstallUpdate(false); };
+        main.IsVisibleChanged += (_, _) => InstallIfAutomatic();
         main.Reordered += () =>
         {
             rows = Sort(rows);
@@ -59,6 +64,7 @@ public partial class App : Application
         };
         flyout.OpenRequested += ShowMain;
         flyout.QuitRequested += Quit;
+        flyout.UpdateRequested += () => InstallUpdate(false);
 
         using var icon = GetResourceStream(new Uri("app.ico", UriKind.Relative)).Stream;
         tray = new Forms.NotifyIcon { Icon = new System.Drawing.Icon(icon, Forms.SystemInformation.SmallIconSize), Text = "Gaugee " + Version, Visible = true };
@@ -72,11 +78,14 @@ public partial class App : Application
 
         new DispatcherTimer(TimeSpan.FromMinutes(5), DispatcherPriority.Background, (_, _) => ReadSubscriptions(), Dispatcher).Start();
         new DispatcherTimer(TimeSpan.FromSeconds(5), DispatcherPriority.Background, (_, _) => ReadAgents(), Dispatcher).Start();
+        updateTimer = new(TimeSpan.FromHours(6), DispatcherPriority.Background, (_, _) => CheckUpdates(), Dispatcher);
+        updateTimer.Start();
 
         if (!trayOnly) ShowMain();
         else ReadSubscriptions();
         Refresh();
         ReadAgents();
+        CheckUpdates();
     }
 
     void OnDisplayChanged(object? sender, EventArgs e) => Dispatcher.BeginInvoke(() => { main.LoadPlacement(); overlay.Apply(AllRows()); });
@@ -133,6 +142,64 @@ public partial class App : Application
         agents = reading.Found;
         flyout.ShowAgents(agents);
         overlay.ShowAgents(Agents.Shorten(agents));
+    }
+
+    async void CheckUpdates()
+    {
+        if (updating) return;
+        updating = true;
+        ShowUpdate("Recherche de mises à jour…");
+        string? failure = null;
+        try
+        {
+            update = await Updates.Check(Version);
+            if (update is null) Updates.Clean();
+        }
+        catch (Exception e) when (Updates.IsFailure(e)) { failure = "Vérification impossible : GitHub ne répond pas."; }
+        // À l'ouverture de session, le réseau n'est pas toujours prêt.
+        updateTimer.Interval = failure is null ? TimeSpan.FromHours(6) : TimeSpan.FromMinutes(10);
+        updating = false;
+        ShowUpdate(failure);
+        InstallIfAutomatic();
+    }
+
+    // Jamais pendant que la fenêtre est ouverte, et une seule fois par version : un échec se reproduirait en boucle.
+    void InstallIfAutomatic()
+    {
+        if (settings.AutoUpdate && !main.IsVisible && update is { Url: not null } next && next.Version != settings.UpdateTried) InstallUpdate(true);
+    }
+
+    async void InstallUpdate(bool automatic)
+    {
+        if (updating || update is not { } next) return;
+        if (next.Url is null) { MainWindow.OpenPage(next.Page); return; }
+        updating = true;
+        ShowUpdate($"Téléchargement de la version {next.Version}…");
+        string? failure = null;
+        try
+        {
+            var setup = await Task.Run(() => Updates.Download(next));
+            if (!automatic || settings.AutoUpdate && !main.IsVisible) // fenêtre ouverte entre-temps : ce sera à sa fermeture
+            {
+                settings.UpdateTried = next.Version;
+                settings.Save();
+                Updates.Launch(setup, automatic);
+                Quit();
+                return;
+            }
+        }
+        catch (Exception e) when (Updates.IsFailure(e)) { failure = "Mise à jour impossible : " + e.Message; }
+        updating = false;
+        ShowUpdate(failure);
+    }
+
+    /// <param name="message">Étape en cours ou échec ; null = état de la dernière vérification.</param>
+    void ShowUpdate(string? message = null)
+    {
+        autoUpdate = settings.AutoUpdate;
+        var action = update is null ? null : (update.Url is null ? "Voir la " : "Installer la ") + update.Version;
+        main.ShowUpdate(message ?? Updates.Status(update, autoUpdate, settings.UpdateTried), action ?? "Rechercher", updating);
+        flyout.ShowUpdate(action, updating);
     }
 
     async void Refresh()

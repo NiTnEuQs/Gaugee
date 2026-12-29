@@ -28,6 +28,8 @@ struct Quota: Equatable { var minutes: Int; var percent: Int; var reset: Date? }
 struct Settings: Codable, Equatable {
     var overlayEnabled = true
     var agents = true               // agents Claude Code dans l'indicateur et le volet
+    var autoUpdate = false          // installe seul les nouvelles versions
+    var updateTried: String?        // dernière version dont l'installation a été lancée, pour ne pas la relancer en boucle
     var screen: String?             // nil = écran principal
     var x = 1.0                     // de 0 (gauche/haut) à 1 (droite/bas)
     var y = 0.0
@@ -49,6 +51,8 @@ struct Settings: Codable, Equatable {
         func read<T: Decodable>(_ key: CodingKeys, _ value: T) -> T { (try? c.decodeIfPresent(T.self, forKey: key)) ?? value }
         overlayEnabled = read(.overlayEnabled, overlayEnabled)
         agents = read(.agents, agents)
+        autoUpdate = read(.autoUpdate, autoUpdate)
+        updateTried = read(.updateTried, updateTried)
         screen = read(.screen, screen)
         x = min(max(read(.x, x), 0), 1)
         y = min(max(read(.y, y), 0), 1)
