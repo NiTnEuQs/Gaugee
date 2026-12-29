@@ -150,12 +150,12 @@ enum SelfTest {
             Agent(id: "a", name: "Refonte du site", details: "Claude Code · au travail · Site", waiting: false)
         ], status: "1 agent au travail, 1 agent vous attend.")
         settle()
-        let agents = overlay.frame.width
-        check(agents > width + 100, "Agents dans l'indicateur")
+        let withAgents = overlay.frame.width
+        check(withAgents > width + 100, "Agents dans l'indicateur")
         model.display(update: update)
         settle()
         let updated = overlay.frame.width
-        check(updated > agents + 20, "Mise à jour signalée dans l'indicateur")
+        check(updated > withAgents + 20, "Mise à jour signalée dans l'indicateur")
         func named(_ limit: Double) -> CGFloat {
             (model.settings.names, model.settings.nameWidth) = (true, limit)
             settle()
