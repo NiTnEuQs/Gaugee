@@ -10,6 +10,9 @@ final class AppModel: ObservableObject {
     @Published private(set) var subscriptions: [Device] = []
     @Published private(set) var agents: [Agent] = []
     @Published private(set) var agentStatus = ""
+    @Published private(set) var update: Update?
+    @Published private(set) var updating = false
+    @Published private var updateMessage: String? // étape en cours ou échec
     @Published private(set) var volumes: [String: Volume] = [:]
     @Published private(set) var status = "Recherche des périphériques…"
     @Published private(set) var subscriptionStatus = "Lecture de l'utilisation…"
@@ -29,7 +32,8 @@ final class AppModel: ObservableObject {
     private let speakers = Speakers()
     private var audioIDs: [String: UInt32] = [:]
     private var scanned = false, scanning = false, scanAgain = false, asking = false, askAgain = false, readingAgents = false
-    private var watcher: AnyObject?, pending: Timer?
+    var windowOpen = false { didSet { installIfAutomatic() } }
+    private var watcher: AnyObject?, pending: Timer?, updateTimer: Timer?
 
     init(settings: Settings, persistent: Bool = true) { (self.settings, self.persistent) = (settings, persistent) }
 
@@ -48,6 +52,7 @@ final class AppModel: ObservableObject {
         every(0.25) { $0.readVolumes() }
         every(300) { $0.readSubscriptions() }
         every(5) { $0.readAgents() }
+        checkUpdates()
         refresh()
         readSubscriptions()
         readAgents()
@@ -131,6 +136,57 @@ final class AppModel: ObservableObject {
     func display(agents found: [Agent], status: String) {
         if found != agents { agents = found }
         if status != agentStatus { agentStatus = status }
+    }
+
+    // ---- Mises à jour ----
+
+    var updateStatus: String { updateMessage ?? Updates.status(update, auto: settings.autoUpdate, tried: settings.updateTried) }
+    var updateAction: String? { update.map { ($0.url == nil ? "Voir la " : "Installer la ") + $0.version } }
+
+    func display(update found: Update?) { update = found }
+
+    func checkUpdates() {
+        guard !updating else { return }
+        updating = true
+        updateMessage = "Recherche de mises à jour…"
+        Task {
+            var failure: String?
+            do { update = try await Updates.check() } catch { failure = "Vérification impossible : GitHub ne répond pas." }
+            updating = false
+            updateMessage = failure
+            // À l'ouverture de session, le réseau n'est pas toujours prêt.
+            updateTimer?.invalidate()
+            updateTimer = Timer.scheduledTimer(withTimeInterval: failure == nil ? 6 * 3600 : 600, repeats: false) { [weak self] _ in
+                MainActor.assumeIsolated { self?.checkUpdates() }
+            }
+            installIfAutomatic()
+        }
+    }
+
+    // Jamais pendant que la fenêtre est ouverte, et une seule fois par version : un échec se reproduirait en boucle.
+    private func installIfAutomatic() {
+        if settings.autoUpdate, !windowOpen, let update, update.url != nil, update.version != settings.updateTried { installUpdate(automatic: true) }
+    }
+
+    func installUpdate(automatic: Bool = false) {
+        guard !updating, let next = update else { return }
+        guard next.url != nil else { NSWorkspace.shared.open(next.page); return }
+        updating = true
+        updateMessage = "Téléchargement de la version \(next.version)…"
+        Task {
+            var failure: String?
+            do {
+                let image = try await Updates.download(next)
+                if !automatic || (settings.autoUpdate && !windowOpen) { // fenêtre ouverte entre-temps : ce sera à sa fermeture
+                    settings.updateTried = next.version
+                    try await Updates.replace(with: image)
+                    try Updates.relaunch(tray: automatic)
+                    return
+                }
+            } catch { failure = "Mise à jour impossible : \(error.localizedDescription)" }
+            updating = false
+            updateMessage = failure
+        }
     }
 
     func signIn(_ device: Device) {

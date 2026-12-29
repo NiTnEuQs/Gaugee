@@ -24,9 +24,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         flyout.contentViewController = NSHostingController(rootView: FlyoutView(model: model, open: { [weak self] in self?.showMain() }, quit: { NSApp.terminate(nil) }))
 
         model.start()
-        // Lancé à l'ouverture de session : seulement l'icône et l'indicateur.
+        // Lancé à l'ouverture de session, ou après une mise à jour automatique : seulement l'icône et l'indicateur.
         let event = NSAppleEventManager.shared().currentAppleEvent
-        if event?.paramDescriptor(forKeyword: keyAEPropData)?.enumCodeValue != keyAELaunchedAsLogInItem { showMain() }
+        if !CommandLine.arguments.contains("--tray"), event?.paramDescriptor(forKeyword: keyAEPropData)?.enumCodeValue != keyAELaunchedAsLogInItem { showMain() }
     }
 
     static func makeWindow(_ model: AppModel) -> NSWindow {
@@ -50,6 +50,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     private func showMain() {
         flyout.performClose(nil)
+        model.windowOpen = true
         NSApp.setActivationPolicy(.regular)
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
@@ -57,7 +58,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     // Fermer la fenêtre laisse l'app dans la barre des menus ; « Quitter » est dans le volet.
-    func windowWillClose(_ notification: Notification) { NSApp.setActivationPolicy(.accessory) }
+    func windowWillClose(_ notification: Notification) {
+        NSApp.setActivationPolicy(.accessory)
+        model.windowOpen = false
+    }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool { showMain(); return false }
 

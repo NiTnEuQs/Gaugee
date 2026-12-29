@@ -17,6 +17,9 @@ static class SelfTest
             catch (Exception e) when (e.Message.StartsWith("Cet abonnement")) { return "sans limites"; }
         }
         var agents = Agents.Parse("""[{"pid":1,"cwd":"C:\\Dev\\Site","kind":"interactive","startedAt":1,"sessionId":"a","name":"site-25","status":"busy"},{"pid":2,"cwd":"/x/api/","kind":"interactive","startedAt":2,"sessionId":"b","status":"waiting","waitingFor":"permission prompt"},{"pid":3,"cwd":"/x","kind":"interactive","startedAt":3,"sessionId":"c","status":"idle"},{"id":"d","cwd":"/x","kind":"background","startedAt":4,"state":"working"},{"id":"e","cwd":"/x","kind":"background","startedAt":5,"state":"done","status":"idle"},{"id":"f","cwd":"/x","kind":"background","startedAt":6,"state":"blocked","name":"tests"}]""");
+        string Release(string tag, string name, string digest) =>
+            $$"""{"tag_name":"{{tag}}","html_url":"https://page","assets":[{"name":"captures.zip","digest":"sha256:00","browser_download_url":"https://zip"},{"name":"{{name}}","digest":{{digest}},"browser_download_url":"https://exe"}]}""";
+        var update = Updates.Parse(Release("v1.10", "Gaugee-Setup-1.10.exe", "\"sha256:AB\""), "1.9");
         var results = new[]
         {
             Logitech.ParseLevel(new byte[] { 36, 4, 0 }) == new Battery(36, false),
@@ -66,7 +69,15 @@ static class SelfTest
             Agents.Parse("[]").Count == 0 && Agents.Summary(new()) == "Aucun agent au travail.",
             Agents.Summary(agents) == "2 agents au travail, 2 agents vous attendent.",
             Agents.Shorten(agents).Count == 4 && Agents.Shorten(agents.Concat(agents).ToList()) is [_, _, _, { Name: "+5", Waiting: true }],
-            Settings.Parse("{}").Agents
+            Settings.Parse("{}").Agents,
+            update == new Update("1.10", "https://exe", "AB", "https://page"),
+            Updates.Parse(Release("v1.9", "Gaugee-Setup-1.9.exe", "\"sha256:AB\""), "1.9") is null,
+            Updates.Parse(Release("v2.0", "Gaugee-Setup-2.0.exe", "null"), "1.9") is { Version: "2.0", Url: null },    // sans empreinte : page seulement
+            Updates.Parse(Release("v2.0", "autre.exe", "\"sha256:AB\""), "1.9") is { Url: null },
+            Updates.IsNewer("1.5.1", "1.5") && !Updates.IsNewer("1.5.0", "1.5") && !Updates.IsNewer("1.4", "1.5") && !Updates.IsNewer("test", "1.5"),
+            Updates.Status(null, true, "1.10") == "Gaugee est à jour." && Updates.Status(update, false, null) == "La version 1.10 est disponible.",
+            Updates.Status(update, true, "1.9").EndsWith("à la fermeture de cette fenêtre.") && Updates.Status(update, true, "1.10").Contains("n'a pas pu"),
+            Settings.Parse("{}") is { AutoUpdate: false, UpdateTried: null }
         };
         return Array.IndexOf(results, false) + 1; // code de sortie = numéro du premier test en échec
     }

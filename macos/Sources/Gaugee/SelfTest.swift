@@ -57,6 +57,18 @@ enum SelfTest {
         check(Agents.summary(agents) == "2 agents au travail, 2 agents vous attendent." && Agents.summary([]) == "Aucun agent au travail.", "Agents : résumé")
         check(Agents.shorten(agents).count == 4 && Agents.shorten(agents + agents).last?.name == "+5" && (try? Agents.parse("non")) == nil, "Agents : liste courte")
 
+        func release(_ tag: String, _ name: String, _ digest: String) -> Update? {
+            (try? Updates.parse(Data(#"{"tag_name":"\#(tag)","html_url":"https://page","assets":[{"name":"captures.zip","digest":"sha256:00","browser_download_url":"https://zip"},{"name":"\#(name)","digest":\#(digest),"browser_download_url":"https://dmg"}]}"#.utf8), current: "1.9")) ?? nil
+        }
+        let update = Update(version: "1.10", url: URL(string: "https://dmg"), sha256: "ab", page: URL(string: "https://page")!)
+        check(release("v1.10", "Gaugee-1.10.dmg", #""sha256:ab""#) == update && release("v1.9", "Gaugee-1.9.dmg", #""sha256:ab""#) == nil, "Mise à jour : version plus récente")
+        check(release("v2.0", "Gaugee-2.0.dmg", "null").map { $0.version == "2.0" && $0.url == nil } == true
+            && release("v2.0", "autre.dmg", #""sha256:ab""#).map { $0.url == nil } == true, "Mise à jour : sans fichier vérifiable")
+        check(Updates.isNewer("1.5.1", than: "1.5") && !Updates.isNewer("1.5.0", than: "1.5") && !Updates.isNewer("1.4", than: "1.5") && !Updates.isNewer("test", than: "1.5"), "Mise à jour : comparaison")
+        check(Updates.status(nil, auto: true, tried: "1.10") == "Gaugee est à jour." && Updates.status(update, auto: false, tried: nil) == "La version 1.10 est disponible."
+            && Updates.status(update, auto: true, tried: "1.9").hasSuffix("à la fermeture de cette fenêtre.") && Updates.status(update, auto: true, tried: "1.10").contains("n'a pas pu"), "Mise à jour : texte")
+        check(!Settings().autoUpdate, "Mise à jour : automatique seulement sur demande")
+
         // Vrais processus : une ligne repérée, une sortie complète, un outil bloqué.
         check((try? Subscriptions.run("/bin/cat", [], marker: "deux", ["un", "deux", "trois"])) == "deux", "Outil : réponse repérée")
         check((try? Subscriptions.run("/bin/echo", ["bonjour"], marker: nil)) == "bonjour\n", "Outil : sortie complète")
@@ -136,6 +148,7 @@ enum SelfTest {
             Agent(id: "b", name: "api-25", details: "Claude Code · attend votre autorisation · api", waiting: true),
             Agent(id: "a", name: "Refonte du site", details: "Claude Code · au travail · Site", waiting: false)
         ], status: "1 agent au travail, 1 agent vous attend.")
+        model.display(update: update)
         settle()
         check(overlay.frame.width > width + 100, "Agents dans l'indicateur")
 
@@ -145,7 +158,7 @@ enum SelfTest {
                 view.cacheDisplay(in: view.bounds, to: image)
                 try? image.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: folder).appendingPathComponent(name))
             }
-            window.setContentSize(NSSize(width: 540, height: 1150))
+            window.setContentSize(NSSize(width: 540, height: 1260))
             let flyout = NSWindow(contentRect: .zero, styleMask: [.titled], backing: .buffered, defer: false)
             flyout.contentView = NSHostingView(rootView: FlyoutView(model: model, open: {}, quit: {}))
             flyout.setContentSize(flyout.contentView!.fittingSize)

@@ -10,6 +10,7 @@ public partial class FlyoutWindow : Window
 
     internal event Action? OpenRequested;
     internal event Action? QuitRequested;
+    internal event Action? UpdateRequested;
 
     public FlyoutWindow()
     {
@@ -29,6 +30,14 @@ public partial class FlyoutWindow : Window
 
     internal void ShowAgents(List<Agent> agents) => AgentList.ItemsSource = agents;
 
+    /// <param name="action">Texte du bouton de mise à jour ; null = pas de bouton.</param>
+    internal void ShowUpdate(string? action, bool busy)
+    {
+        UpdateAction.Content = action;
+        UpdateAction.IsEnabled = !busy;
+        UpdateAction.Visibility = action is null ? Visibility.Collapsed : Visibility.Visible;
+    }
+
     internal void Toggle()
     {
         // Cliquer sur l'icône désactive d'abord le volet : sans ce délai, il se rouvrirait aussitôt.
@@ -41,5 +50,6 @@ public partial class FlyoutWindow : Window
     void PlaceAboveTray() => Native.Place(this, Forms.Screen.FromPoint(Forms.Cursor.Position).WorkingArea, 1, 1, 12);
 
     void OnOpen(object sender, RoutedEventArgs e) => OpenRequested?.Invoke();
+    void OnUpdate(object sender, RoutedEventArgs e) => UpdateRequested?.Invoke();
     void OnQuit(object sender, RoutedEventArgs e) => QuitRequested?.Invoke();
 }

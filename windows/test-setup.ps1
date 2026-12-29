@@ -54,6 +54,31 @@ if ($Screenshot) {
 Remove-Item $claude, "$(Split-Path $claude)\gaugee-agents.txt"
 $p = Start-Process $setup /S -Wait -PassThru
 Check 'réinstallation par-dessus' ($p.ExitCode -eq 0 -and $app.HasExited)
+
+# Fausse publication 99.0 (le même installateur) : elle doit s'installer seule, une seule fois.
+$web = Join-Path $env:RUNNER_TEMP 'maj'
+[void](New-Item $web -ItemType Directory -Force)
+Copy-Item $setup "$web\Gaugee-Setup-99.0.exe"
+$digest = 'sha256:' + (Get-FileHash $setup -Algorithm SHA256).Hash.ToLower()
+@{ tag_name = 'v99.0'; html_url = 'https://github.com/'; assets = @(@{ name = 'Gaugee-Setup-99.0.exe'; digest = $digest; browser_download_url = 'http://127.0.0.1:8765/Gaugee-Setup-99.0.exe' }) } |
+    ConvertTo-Json -Depth 4 | Set-Content "$web\latest.json"
+$server = Start-Process python "-m http.server 8765 --bind 127.0.0.1 --directory `"$web`"" -PassThru -WindowStyle Hidden
+Start-Sleep 3
+$file = "$env:APPDATA\Gaugee\settings.json"
+$settings = Get-Content $file -Raw | ConvertFrom-Json
+$settings | Add-Member AutoUpdate $true -Force
+$settings | ConvertTo-Json -Depth 5 | Set-Content $file
+$env:GAUGEE_UPDATE_URL = 'http://127.0.0.1:8765/latest.json'
+$before = Start-Process "$programs\Gaugee\Gaugee.exe" --tray -PassThru
+for ($i = 0; $i -lt 120 -and -not ($before.HasExited -and (Get-Process Gaugee -ErrorAction Ignore)); $i++) { Start-Sleep 1 }
+$after = Get-Process Gaugee -ErrorAction Ignore
+Check 'mise à jour automatique installée, app relancée' ($before.HasExited -and $after)
+Start-Sleep 20
+Check 'pas de seconde tentative' (-not $after.HasExited -and (Get-Content $file | ConvertFrom-Json).UpdateTried -eq '99.0')
+Check "relancée sans ouvrir la fenêtre" ((Get-CimInstance Win32_Process -Filter "ProcessId=$($after.Id)").CommandLine -like '*--tray*')
+Stop-Process -Id $server.Id
+Remove-Item Env:GAUGEE_UPDATE_URL
+
 Start-Process "$programs\Gaugee\Uninstall.exe" /S -Wait
 for ($i = 0; $i -lt 30 -and (Test-Path "$uninstall\Gaugee"); $i++) { Start-Sleep 1 }
 Check 'désinstallation' (-not (Test-Path "$programs\Gaugee") -and -not (Test-Path "$env:APPDATA\Gaugee") -and -not (Get-ItemProperty $run).Gaugee)

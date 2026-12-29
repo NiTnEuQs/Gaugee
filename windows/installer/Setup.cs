@@ -1,5 +1,6 @@
 // Installateur et désinstallateur de Gaugee. Compilé pour .NET Framework 4.8, présent d'office dans Windows 11.
 // Avec l'archive embarquée : installe. Sans elle (Uninstall.exe) : désinstalle. Option /S : sans fenêtre.
+// Avec /S, /restart relance l'app à la fin, dans la zone de notification si /tray est présent : c'est ainsi que Gaugee se met à jour.
 using System;
 using System.Diagnostics;
 using System.Drawing;
@@ -56,8 +57,16 @@ static class Setup
             if (install) Install(); else Uninstall();
         }
         catch (Exception e) { return Fail(e.Message, silent); }
+        finally { if (install && args.Contains("/restart")) Restart(args.Contains("/tray")); }
         if (!install && !silent) MessageBox.Show("Gaugee a été désinstallé.", App, MessageBoxButtons.OK, MessageBoxIcon.Information);
         return 0;
+    }
+
+    // Après un échec aussi : l'ancienne version est alors toujours en place.
+    static void Restart(bool tray)
+    {
+        CloseApp(App, Dir); // si l'installation a échoué avant de la fermer
+        if (File.Exists(Exe)) Process.Start(new ProcessStartInfo(Exe, tray ? "--tray" : "") { UseShellExecute = false, WorkingDirectory = Dir });
     }
 
     static int Fail(string message, bool silent)

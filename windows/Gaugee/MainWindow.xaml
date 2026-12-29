@@ -155,8 +155,20 @@
           </Grid>
         </StackPanel>
       </Border>
+
+      <TextBlock Style="{StaticResource Title}" Text="Démarrage et mises à jour" Margin="0,20,0,12"/>
       <Border Style="{StaticResource Card}">
         <CheckBox x:Name="AutoStart" Content="Lancer au démarrage de Windows" Checked="OnAutoStart" Unchecked="OnAutoStart"/>
+      </Border>
+      <Border Style="{StaticResource Card}">
+        <DockPanel>
+          <Button x:Name="UpdateAction" DockPanel.Dock="Right" Content="Rechercher" Click="OnUpdate" VerticalAlignment="Center" Margin="12,0,0,0"/>
+          <StackPanel>
+            <CheckBox x:Name="AutoUpdate" Content="Installer automatiquement les mises à jour" Checked="OnChanged" Unchecked="OnChanged"
+                      ToolTip="Gaugee redémarre alors tout seul, quand cette fenêtre est fermée."/>
+            <TextBlock x:Name="UpdateStatus" TextWrapping="Wrap" FontSize="12" Margin="28,2,0,0" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+          </StackPanel>
+        </DockPanel>
       </Border>
     </StackPanel>
   </ScrollViewer>
