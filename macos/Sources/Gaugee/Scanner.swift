@@ -37,7 +37,7 @@ final class Scanner {
 
     static func monitors() -> [Device] {
         NSScreen.screens.map { s in
-            Device(id: s.identifier, name: s.localizedName, kind: .monitor, connection: CGDisplayIsBuiltin(s.displayID) != 0 ? "Écran intégré" : "Écran")
+            Device(id: s.identifier, name: s.localizedName, kind: .monitor, connection: CGDisplayIsBuiltin(s.displayID) != 0 ? "Intégré" : "Externe")
         }
     }
 
