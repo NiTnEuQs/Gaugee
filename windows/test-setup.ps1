@@ -11,6 +11,7 @@ function Check($what, $ok) { if (-not $ok) { throw "Échec : $what" }; "ok  $wha
 Copy-Item "$env:WINDIR\System32\ping.exe" "$programs\Pereeph\Pereeph.exe"
 '{"Margin":21,"Position":0}' | Set-Content "$env:APPDATA\Pereeph\settings.json"
 [void](New-Item "$uninstall\Pereeph" -Force)
+if (-not (Test-Path $run)) { [void](New-Item $run) }
 Set-ItemProperty $run Pereeph "`"$programs\Pereeph\Pereeph.exe`" --tray"
 $old = Start-Process "$programs\Pereeph\Pereeph.exe" '-t 127.0.0.1' -PassThru -WindowStyle Hidden
 
