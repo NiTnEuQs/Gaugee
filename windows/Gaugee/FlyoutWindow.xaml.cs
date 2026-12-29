@@ -27,6 +27,8 @@ public partial class FlyoutWindow : Window
         Status.Visibility = rows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
+    internal void ShowAgents(List<Agent> agents) => AgentList.ItemsSource = agents;
+
     internal void Toggle()
     {
         // Cliquer sur l'icône désactive d'abord le volet : sans ce délai, il se rouvrirait aussitôt.

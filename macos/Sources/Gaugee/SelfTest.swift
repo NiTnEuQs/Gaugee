@@ -49,6 +49,14 @@ enum SelfTest {
         let week = Subscriptions.toRow("x", "Muse Code", Quota(minutes: 10080, percent: 90), now: Date())
         check(week.id == "x:10080" && week.label == "Muse 7j" && week.connection == "Semaine", "Ligne d'abonnement")
 
+        let agents = (try? Agents.parse(#"""
+        [{"pid":1,"cwd":"C:\\Dev\\Site","kind":"interactive","startedAt":1,"sessionId":"a","name":"site-25","status":"busy"},{"pid":2,"cwd":"/x/api/","kind":"interactive","startedAt":2,"sessionId":"b","status":"waiting","waitingFor":"permission prompt"},{"pid":3,"cwd":"/x","kind":"interactive","startedAt":3,"sessionId":"c","status":"idle"},{"id":"d","cwd":"/x","kind":"background","startedAt":4,"state":"working"},{"id":"e","cwd":"/x","kind":"background","startedAt":5,"state":"done","status":"idle"},{"id":"f","cwd":"/x","kind":"background","startedAt":6,"state":"blocked","name":"tests"}]
+        """#)) ?? []
+        check(agents.map(\.id) == ["b", "f", "a", "d"], "Agents : en attente d'abord, sans les inactifs")
+        check(agents.first?.name == "api" && agents.first?.details == "Claude Code · attend votre autorisation" && agents[2].details == "Claude Code · au travail · Site", "Agents : texte")
+        check(Agents.summary(agents) == "2 agents au travail, 2 agents vous attendent." && Agents.summary([]) == "Aucun agent au travail.", "Agents : résumé")
+        check(Agents.shorten(agents).count == 4 && Agents.shorten(agents + agents).last?.name == "+5" && (try? Agents.parse("non")) == nil, "Agents : liste courte")
+
         // Vrais processus : une ligne repérée, une sortie complète, un outil bloqué.
         check((try? Subscriptions.run("/bin/cat", [], marker: "deux", ["un", "deux", "trois"])) == "deux", "Outil : réponse repérée")
         check((try? Subscriptions.run("/bin/echo", ["bonjour"], marker: nil)) == "bonjour\n", "Outil : sortie complète")
@@ -124,6 +132,12 @@ enum SelfTest {
         send(.leftMouseDown, NSPoint(x: overlay.frame.minX + 5, y: overlay.frame.midY), clicks: 2)
         check(opened == 1, "Double-clic")
         check(overlay.frame.width == width, "Largeur constante")
+        model.display(agents: [
+            Agent(id: "b", name: "api-25", details: "Claude Code · attend votre autorisation · api", waiting: true),
+            Agent(id: "a", name: "Refonte du site", details: "Claude Code · au travail · Site", waiting: false)
+        ], status: "1 agent au travail, 1 agent vous attend.")
+        settle()
+        check(overlay.frame.width > width + 100, "Agents dans l'indicateur")
 
         if let folder = CommandLine.arguments.last, folder != "--selftest" {
             func draw(_ view: NSView, _ name: String) {

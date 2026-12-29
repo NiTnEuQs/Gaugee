@@ -23,10 +23,25 @@ $entries = Get-ItemProperty $run
 Check 'démarrage automatique repris' ($entries.Gaugee -like '*\Gaugee\Gaugee.exe" --tray' -and -not $entries.Pereeph)
 Check 'version affichée' ((Get-ItemProperty "$uninstall\Gaugee").DisplayVersion -eq (Get-Content "$PSScriptRoot\..\VERSION" -Raw).Trim())
 
+# Faux Claude Code : vérifie la lecture des agents jusqu'à l'écran.
+$claude = "$env:USERPROFILE\.local\bin\claude.cmd"
+if (Test-Path $claude) { throw 'Claude Code est déjà installé.' }
+[void](New-Item (Split-Path $claude) -ItemType Directory -Force)
+$json = '[{"pid":1,"cwd":"C:\\Dev\\Site","kind":"interactive","startedAt":1,"sessionId":"a","name":"Refonte du site","status":"busy"},{"pid":2,"cwd":"C:\\Dev\\api","kind":"interactive","startedAt":2,"sessionId":"b","name":"api-25","status":"waiting","waitingFor":"permission prompt"}]'
+"@echo off`r`nif not `"%1`"==`"agents`" exit /b 1`r`necho lu> `"%~dp0gaugee-agents.txt`"`r`necho $json" | Set-Content $claude -Encoding ascii
+
 $app = Start-Process "$programs\Gaugee\Gaugee.exe" -PassThru
 Start-Sleep 20
 $app.Refresh()
 Check 'fenêtre ouverte' (-not $app.HasExited -and $app.MainWindowTitle -like 'Gaugee*')
+Check 'agents demandés à Claude Code' (Test-Path "$(Split-Path $claude)\gaugee-agents.txt")
+Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+$A = [Windows.Automation.AutomationElement]
+$mine = New-Object Windows.Automation.PropertyCondition $A::ProcessIdProperty, $app.Id
+$texts = foreach ($w in $A::RootElement.FindAll('Children', $mine)) { foreach ($t in $w.FindAll('Descendants', [Windows.Automation.Condition]::TrueCondition)) { "$($w.Current.Name) > $($t.Current.Name)" } }
+$texts | Where-Object { $_ -match 'agent|api-25|Refonte' }
+Check 'agents dans la fenêtre' ($texts -contains 'Gaugee > 1 agent au travail, 1 agent vous attend.')
+Check "agents dans l'indicateur" (($texts -like '*indicateur > api-25') -and ($texts -like '*indicateur > Refonte du site'))
 if ($Screenshot) {
     Add-Type -AssemblyName System.Windows.Forms, System.Drawing
     $b = [Windows.Forms.Screen]::PrimaryScreen.Bounds
@@ -35,6 +50,7 @@ if ($Screenshot) {
     $image.Save($Screenshot)
 }
 
+Remove-Item $claude, "$(Split-Path $claude)\gaugee-agents.txt"
 $p = Start-Process $setup /S -Wait -PassThru
 Check 'réinstallation par-dessus' ($p.ExitCode -eq 0 -and $app.HasExited)
 Start-Process "$programs\Gaugee\Uninstall.exe" /S -Wait

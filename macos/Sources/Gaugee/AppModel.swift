@@ -8,6 +8,8 @@ import SwiftUI
 final class AppModel: ObservableObject {
     @Published private(set) var devices: [Device] = []
     @Published private(set) var subscriptions: [Device] = []
+    @Published private(set) var agents: [Agent] = []
+    @Published private(set) var agentStatus = ""
     @Published private(set) var volumes: [String: Volume] = [:]
     @Published private(set) var status = "Recherche des périphériques…"
     @Published private(set) var subscriptionStatus = "Lecture de l'utilisation…"
@@ -18,6 +20,7 @@ final class AppModel: ObservableObject {
             guard settings != oldValue else { return }
             if persistent { settings.save() }
             if (settings.awake, settings.awakeLevels, settings.highTone) != (oldValue.awake, oldValue.awakeLevels, oldValue.highTone) { keepSpeakersAwake() }
+            if settings.agents != oldValue.agents { readAgents() }
         }
     }
 
@@ -25,7 +28,7 @@ final class AppModel: ObservableObject {
     private let scanner = Scanner()
     private let speakers = Speakers()
     private var audioIDs: [String: UInt32] = [:]
-    private var scanned = false, scanning = false, scanAgain = false, asking = false, askAgain = false
+    private var scanned = false, scanning = false, scanAgain = false, asking = false, askAgain = false, readingAgents = false
     private var watcher: AnyObject?, pending: Timer?
 
     init(settings: Settings, persistent: Bool = true) { (self.settings, self.persistent) = (settings, persistent) }
@@ -44,8 +47,10 @@ final class AppModel: ObservableObject {
         every(30) { $0.refresh() }
         every(0.25) { $0.readVolumes() }
         every(300) { $0.readSubscriptions() }
+        every(5) { $0.readAgents() }
         refresh()
         readSubscriptions()
+        readAgents()
     }
 
     private func every(_ seconds: TimeInterval, _ action: @escaping @MainActor (AppModel) -> Void) {
@@ -105,6 +110,27 @@ final class AppModel: ObservableObject {
                 }
             }
         }
+    }
+
+    private func readAgents() {
+        guard persistent else { return }
+        guard settings.agents else { display(agents: [], status: ""); return }
+        if readingAgents { return }
+        readingAgents = true
+        DispatchQueue.global(qos: .utility).async {
+            let (found, status) = Agents.read()
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    self.readingAgents = false
+                    if self.settings.agents { self.display(agents: found, status: status) } // décoché entre-temps
+                }
+            }
+        }
+    }
+
+    func display(agents found: [Agent], status: String) {
+        if found != agents { agents = found }
+        if status != agentStatus { agentStatus = status }
     }
 
     func signIn(_ device: Device) {
@@ -206,6 +232,8 @@ final class AppModel: ObservableObject {
 
     var gauges: [Device] { devices + subscriptions.filter { $0.battery != nil } }
     var overlayRows: [Device] { settings.overlayEnabled ? gauges.filter { isShown($0) && percent($0) != nil } : [] }
+
+    var overlayAgents: [Agent] { settings.overlayEnabled ? Agents.shorten(agents) : [] }
 
     // ---- Ordre ----
 

@@ -16,6 +16,7 @@ static class SelfTest
             catch (Exception e) when (e.Message.StartsWith("Non connecté")) { return "non connecté"; }
             catch (Exception e) when (e.Message.StartsWith("Cet abonnement")) { return "sans limites"; }
         }
+        var agents = Agents.Parse("""[{"pid":1,"cwd":"C:\\Dev\\Site","kind":"interactive","startedAt":1,"sessionId":"a","name":"site-25","status":"busy"},{"pid":2,"cwd":"/x/api/","kind":"interactive","startedAt":2,"sessionId":"b","status":"waiting","waitingFor":"permission prompt"},{"pid":3,"cwd":"/x","kind":"interactive","startedAt":3,"sessionId":"c","status":"idle"},{"id":"d","cwd":"/x","kind":"background","startedAt":4,"state":"working"},{"id":"e","cwd":"/x","kind":"background","startedAt":5,"state":"done","status":"idle"},{"id":"f","cwd":"/x","kind":"background","startedAt":6,"state":"blocked","name":"tests"}]""");
         var results = new[]
         {
             Logitech.ParseLevel(new byte[] { 36, 4, 0 }) == new Battery(36, false),
@@ -58,7 +59,14 @@ static class SelfTest
             OverlayWindow.Snap(250, 1000) == 0.25 && OverlayWindow.Snap(100, -5) == 0,
             Settings.Parse("""{"Position":99,"Opacity":0,"Hidden":null,"Awake":null,"Volumes":null}""") is { Position: 8, Opacity: 0.2, Hidden.Count: 0, Awake.Count: 0, Volumes.Count: 0 },
             new DeviceRow(new("a", "A", Kind.Speaker, "", null, Output: "o"), new()) is { Shown: false, IsSound: true, Percent: null },
-            new DeviceRow(new("a", "A", Kind.Headset, "", new(40, false), Output: "o"), new()) { Volume = new(80, true) } is { Shown: true, IsSound: false, Percent: 40 }
+            new DeviceRow(new("a", "A", Kind.Headset, "", new(40, false), Output: "o"), new()) { Volume = new(80, true) } is { Shown: true, IsSound: false, Percent: 40 },
+            string.Join(" ", agents.Select(a => a.Id)) == "b f a d",                                       // en attente d'abord, sans les inactifs
+            agents[0] is { Name: "api", Waiting: true, Details: "Claude Code · attend votre autorisation" },
+            agents[2] is { Name: "site-25", Waiting: false, Details: "Claude Code · au travail · Site" },
+            Agents.Parse("[]").Count == 0 && Agents.Summary(new()) == "Aucun agent au travail.",
+            Agents.Summary(agents) == "2 agents au travail, 2 agents vous attendent.",
+            Agents.Shorten(agents).Count == 4 && Agents.Shorten(agents.Concat(agents).ToList()) is [_, _, _, { Name: "+5", Waiting: true }],
+            Settings.Parse("{}").Agents
         };
         return Array.IndexOf(results, false) + 1; // code de sortie = numéro du premier test en échec
     }

@@ -40,11 +40,24 @@ public partial class OverlayWindow : Window
 
     internal void Apply(List<DeviceRow> devices)
     {
-        var rows = devices.Where(r => r.Shown && r.Percent is not null).ToList();
-        List.ItemsSource = rows;
-        List.Tag = settings.Vertical ? Orientation.Vertical : Orientation.Horizontal;
+        List.ItemsSource = devices.Where(r => r.Shown && r.Percent is not null).ToList();
+        Arrange();
+    }
+
+    // Liste à part : un agent qui démarre n'interrompt pas un réglage de volume en cours.
+    internal void ShowAgents(List<Agent> agents)
+    {
+        AgentList.ItemsSource = agents;
+        Arrange();
+    }
+
+    void Arrange()
+    {
+        var orientation = settings.Vertical ? Orientation.Vertical : Orientation.Horizontal;
+        Items.Orientation = orientation;
+        List.Tag = AgentList.Tag = orientation;
         Opacity = settings.Opacity;
-        if (!settings.OverlayEnabled || rows.Count == 0) { Hide(); return; }
+        if (!settings.OverlayEnabled || List.Items.Count + AgentList.Items.Count == 0) { Hide(); return; }
         Show();
         // Au premier affichage, Windows impose sa taille minimale : on redemande l'ajustement au contenu.
         SizeToContent = SizeToContent.Manual;

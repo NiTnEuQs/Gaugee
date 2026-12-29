@@ -167,7 +167,9 @@ static class Subscriptions
             .Where(Path.IsPathFullyQualified).Distinct().ToArray();
     }
 
-    public static string? Find(string name, string[] folders) =>
+    public static string? FindTool(string name) => Find(name, Folders());
+
+    static string? Find(string name, string[] folders) =>
         folders.SelectMany(f => new[] { Path.Combine(f, name + ".exe"), Path.Combine(f, name + ".cmd") }).FirstOrDefault(File.Exists);
 
     static JsonElement Ask(string exe, string arguments, string? marker = null, params string[] messages) =>

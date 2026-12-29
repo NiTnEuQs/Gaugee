@@ -6,6 +6,7 @@ namespace Gaugee;
 class Settings
 {
     public bool OverlayEnabled { get; set; } = true;
+    public bool Agents { get; set; } = true;         // agents Claude Code dans l'indicateur et le volet
     public string? Screen { get; set; }              // null = écran principal
     public int Position { get; set; } = 2;           // grille 3×3, 2 = en haut à droite
     public double? X { get; set; }                   // emplacement choisi à la souris, de 0 (gauche/haut) à 1 (droite/bas) ; null = grille
