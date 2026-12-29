@@ -22,6 +22,7 @@ jobs:
       - name: Self-test
         run: |
           $p = Start-Process windows\dist\Gaugee.exe "--selftest", "$env:RUNNER_TEMP\shots" -Wait -PassThru
+          Get-Content "$env:RUNNER_TEMP\shots\largeurs.txt" -ErrorAction Ignore
           if ($p.ExitCode) { throw "Self-test $($p.ExitCode) failed" }
       - name: Upgrade from Pereeph, launch, update, uninstall
         run: ./windows/test-setup.ps1 -Screenshot "$env:RUNNER_TEMP\shots\bureau.png"

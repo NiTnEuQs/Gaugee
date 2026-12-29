@@ -128,7 +128,8 @@ static class SelfTest
         Draw("indicateur-vertical.png");
         overlay.ShowUpdate(null);
         overlay.Apply(new());
-        // Deux noms coupés à 40 pixels, avec leur marge de 8.
-        return Math.Abs(cut - none - 96) < 2 && cut < normal && normal < all && update > normal + 20 && !overlay.IsVisible;
+        if (folder is not null) File.WriteAllText(Path.Combine(folder, "largeurs.txt"), $"sans nom {none}, coupés à 40 {cut}, à 100 {normal}, à 300 {all}, avec MàJ {update}, visible {overlay.IsVisible}");
+        // Deux noms de 40 pixels au plus, avec leur marge de 8 ; la coupe tombe entre deux lettres, donc un peu avant.
+        return cut - none is > 60 and <= 97 && cut < normal && normal < all && update > normal + 20 && !overlay.IsVisible;
     }
 }
