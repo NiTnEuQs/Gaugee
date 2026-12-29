@@ -1,0 +1,42 @@
+﻿# Pour l'intégration continue : simule un Pereeph 1.2 installé, le met à jour, lance Gaugee, puis désinstalle.
+param([string]$Screenshot)
+$ErrorActionPreference = 'Stop'
+if (-not $env:CI) { throw 'Ce script modifie les réglages de Gaugee : il est réservé à une machine de test.' }
+$programs = "$env:LOCALAPPDATA\Programs"
+$run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+$uninstall = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall'
+function Check($what, $ok) { if (-not $ok) { throw "Échec : $what" }; "ok  $what" }
+
+[void](New-Item "$programs\Pereeph", "$env:APPDATA\Pereeph" -ItemType Directory -Force)
+Copy-Item "$env:WINDIR\System32\ping.exe" "$programs\Pereeph\Pereeph.exe"
+'{"Margin":21,"Position":0}' | Set-Content "$env:APPDATA\Pereeph\settings.json"
+[void](New-Item "$uninstall\Pereeph" -Force)
+Set-ItemProperty $run Pereeph "`"$programs\Pereeph\Pereeph.exe`" --tray"
+$old = Start-Process "$programs\Pereeph\Pereeph.exe" '-t 127.0.0.1' -PassThru -WindowStyle Hidden
+
+$setup = (Get-Item "$PSScriptRoot\Gaugee-Setup-*.exe").FullName
+$p = Start-Process $setup /S -Wait -PassThru
+Check 'installation' ($p.ExitCode -eq 0 -and (Test-Path "$programs\Gaugee\Gaugee.exe"))
+Check 'ancienne app fermée et retirée' ($old.HasExited -and -not (Test-Path "$programs\Pereeph") -and -not (Test-Path "$uninstall\Pereeph"))
+Check 'réglages repris' ((Get-Content "$env:APPDATA\Gaugee\settings.json" | ConvertFrom-Json).Margin -eq 21)
+$entries = Get-ItemProperty $run
+Check 'démarrage automatique repris' ($entries.Gaugee -like '*\Gaugee\Gaugee.exe" --tray' -and -not $entries.Pereeph)
+Check 'version affichée' ((Get-ItemProperty "$uninstall\Gaugee").DisplayVersion -eq (Get-Content "$PSScriptRoot\..\VERSION" -Raw).Trim())
+
+$app = Start-Process "$programs\Gaugee\Gaugee.exe" -PassThru
+Start-Sleep 20
+$app.Refresh()
+Check 'fenêtre ouverte' (-not $app.HasExited -and $app.MainWindowTitle -like 'Gaugee*')
+if ($Screenshot) {
+    Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+    $b = [Windows.Forms.Screen]::PrimaryScreen.Bounds
+    $image = New-Object Drawing.Bitmap $b.Width, $b.Height
+    [Drawing.Graphics]::FromImage($image).CopyFromScreen(0, 0, 0, 0, $image.Size)
+    $image.Save($Screenshot)
+}
+
+$p = Start-Process $setup /S -Wait -PassThru
+Check 'réinstallation par-dessus' ($p.ExitCode -eq 0 -and $app.HasExited)
+Start-Process "$programs\Gaugee\Uninstall.exe" /S -Wait
+for ($i = 0; $i -lt 30 -and (Test-Path "$uninstall\Gaugee"); $i++) { Start-Sleep 1 }
+Check 'désinstallation' (-not (Test-Path "$programs\Gaugee") -and -not (Test-Path "$env:APPDATA\Gaugee") -and -not (Get-ItemProperty $run).Gaugee)

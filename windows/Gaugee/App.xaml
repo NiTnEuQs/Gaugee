@@ -1,0 +1,47 @@
+<Application x:Class="Gaugee.App" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:Gaugee" ShutdownMode="OnExplicitShutdown">
+  <Application.Resources>
+    <Style x:Key="Glyph" TargetType="TextBlock">
+      <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+
+    <!-- Jauge en forme de pile, partagée par les trois vues. -->
+    <DataTemplate x:Key="Gauge">
+      <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+        <Border Width="28" Height="13" CornerRadius="4" BorderThickness="1.2" Padding="1.3"
+                BorderBrush="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ContentControl}}">
+          <Border CornerRadius="2" Background="{Binding Color}" RenderTransformOrigin="0,0.5">
+            <Border.RenderTransform><ScaleTransform ScaleX="{Binding Fill, Mode=OneWay}"/></Border.RenderTransform>
+          </Border>
+        </Border>
+        <Border Width="2" Height="5" CornerRadius="0,1,1,0" Margin="1,0,0,0" Visibility="{Binding BatteryTipVisibility}"
+                Background="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ContentControl}}"/>
+      </StackPanel>
+    </DataTemplate>
+
+    <DataTemplate x:Key="BatteryInfo">
+      <StackPanel Orientation="Horizontal" Visibility="{Binding GaugeVisibility}"
+                  Background="Transparent" local:VolumeDrag.Enabled="{Binding IsSound}">
+        <TextBlock Style="{StaticResource Glyph}" Text="&#xE945;" FontSize="12" Margin="0,0,6,0"
+                   Foreground="{Binding Color}" Visibility="{Binding ChargingVisibility}"/>
+        <ContentControl Content="{Binding}" ContentTemplate="{StaticResource Gauge}" Focusable="False"
+                        Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+        <TextBlock Text="{Binding PercentText}" FontWeight="SemiBold" Width="46" TextAlignment="Right" VerticalAlignment="Center"/>
+      </StackPanel>
+    </DataTemplate>
+
+    <DataTemplate x:Key="DeviceInfo">
+      <Grid>
+        <Grid.ColumnDefinitions><ColumnDefinition Width="36"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+        <TextBlock Style="{StaticResource Glyph}" Text="{Binding Icon}" FontSize="20"/>
+        <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
+          <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}"/>
+          <TextBlock Text="{Binding Details}" FontSize="12" TextWrapping="Wrap"
+                     Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+        </StackPanel>
+        <ContentControl Grid.Column="2" Content="{Binding}" ContentTemplate="{StaticResource BatteryInfo}" Focusable="False"/>
+      </Grid>
+    </DataTemplate>
+  </Application.Resources>
+</Application>

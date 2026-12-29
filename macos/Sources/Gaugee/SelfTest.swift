@@ -1,0 +1,150 @@
+import AppKit
+import SwiftUI
+
+/// « Gaugee --selftest [dossier] » : vérifie les calculs et les gestes, puis renvoie 0 si tout est bon. Avec un dossier, y dessine aussi les vues.
+@MainActor
+enum SelfTest {
+    static func run() -> Never {
+        var number = 0, failed = 0
+        func check(_ ok: Bool, _ what: String) {
+            number += 1
+            if !ok { failed += 1 }
+            print("\(ok ? "ok" : "ÉCHEC") \(number) \(what)")
+        }
+        func json(_ s: String) -> [String: Any] { try! JSONSerialization.jsonObject(with: Data(s.utf8)) as! [String: Any] }
+        func quotas(_ read: () throws -> [Quota]) -> String {
+            do {
+                var utc = Calendar(identifier: .gregorian)
+                utc.timeZone = TimeZone(identifier: "UTC")!
+                return try read().map { "\($0.minutes):\($0.percent):\($0.reset.map { String(utc.component(.hour, from: $0)) } ?? "")" }.joined(separator: " ")
+            } catch let e as Subscriptions.Unavailable { return e.message } catch { return "erreur" }
+        }
+        func claude(_ inner: String) -> String { quotas { try Subscriptions.parseClaude(json(#"{"response":{"response":{\#(inner)}}}"#)) } }
+
+        check(Logitech.parseLevel([36, 4, 0]) == Battery(percent: 36), "Logitech : niveau")
+        check(Logitech.parseLevel([80, 8, 1]) == Battery(percent: 80, charging: true) && Logitech.parseLevel(nil) == nil, "Logitech : charge")
+        check(Logitech.parseVoltage([0x0E, 0xE3, 0]) == Battery(percent: 50) && Logitech.parseVoltage([0x10, 0x68, 0x80]) == Battery(percent: 100, charging: true)
+            && Logitech.parseVoltage([0x0C, 0, 0]) == Battery(percent: 0), "Logitech : tension")
+
+        let bluetooth = Scanner.parseBluetooth(Data("""
+        {"SPBluetoothDataType":[{"controller_properties":{},"device_connected":[
+          {"AirPods":{"device_address":"A","device_batteryLevelCase":"40%","device_batteryLevelLeft":"80%","device_batteryLevelRight":"75%","device_minorType":"Headphones"}},
+          {"MX Master 3":{"device_address":"B","device_batteryLevelMain":"55%","device_minorType":"Mouse"}},
+          {"DualSense Wireless Controller":{"device_address":"C","device_minorType":"Gamepad"}}],
+         "device_not_connected":[{"Vieux casque":{"device_address":"D","device_batteryLevelMain":"10%"}}]}]}
+        """.utf8))
+        check(bluetooth.count == 3 && bluetooth[0].battery?.percent == 75 && bluetooth[0].note == "gauche 80 %, droite 75 %, boîtier 40 %" && bluetooth[0].kind == .headset, "Bluetooth : écouteurs")
+        check(bluetooth[1].battery?.percent == 55 && bluetooth[1].kind == .mouse && bluetooth[2].battery == nil, "Bluetooth : souris")
+        var merged = bluetooth
+        Scanner.merge([Pad(name: "DualSense Wireless Controller", battery: Battery(percent: 90))], into: &merged)
+        Scanner.merge([Audio.Info(uid: "u1", name: "AirPods", transport: "Bluetooth", isOutput: true), Audio.Info(uid: "u2", name: "Enceintes", transport: "USB", isOutput: true)], into: &merged)
+        check(merged.count == 4 && merged[2].battery?.percent == 90 && merged[0].output == "u1" && !merged[0].isSound && merged[3].isSound, "Fusion des manettes et du son")
+
+        check(claude(#""rate_limits_available":true,"rate_limits":{"five_hour":{"utilization":23.6,"resets_at":"2026-01-02T18:00:00.123456+00:00"},"seven_day":{"utilization":null,"resets_at":null}}"#) == "300:24:18", "Claude")
+        check(claude(#""rate_limits_available":false,"rate_limits":null"#) == "Non connecté"
+            && claude(#""rate_limits_available":false,"subscription_type":"pro""#) == "Cet abonnement ne communique pas ses limites", "Claude : non connecté")
+        check(quotas { try Subscriptions.parseCodex(json(#"{"id":1,"result":{"rateLimits":{"primary":{"usedPercent":7,"windowDurationMins":300,"resetsAt":1767376800},"secondary":{"usedPercent":150,"windowDurationMins":10080,"resetsAt":null}}}}"#)) } == "300:7:18 10080:100:", "ChatGPT")
+        check(quotas { try Subscriptions.parseGrok(json(#"{"status":"ok","usedPercent":41.2,"period":"weekly","resetsAt":"2026-01-02T18:00:00Z"}"#)) } == "10080:41:18", "Grok")
+        check(quotas { try Subscriptions.parseMuse(json(#"{"allowance":{"window":{"usedPercent":12,"resetsAtMs":1767376800000,"windowDurationMins":300},"weekly":null}}"#)) } == "300:12:18", "Muse Code")
+        let week = Subscriptions.toRow("x", "Muse Code", Quota(minutes: 10080, percent: 90), now: Date())
+        check(week.id == "x:10080" && week.label == "Muse 7j" && week.connection == "Semaine", "Ligne d'abonnement")
+
+        // Vrais processus : une ligne repérée, une sortie complète, un outil bloqué.
+        check((try? Subscriptions.run("/bin/cat", [], marker: "deux", ["un", "deux", "trois"])) == "deux", "Outil : réponse repérée")
+        check((try? Subscriptions.run("/bin/echo", ["bonjour"], marker: nil)) == "bonjour\n", "Outil : sortie complète")
+        let before = Date()
+        check((try? Subscriptions.run("/bin/sleep", ["30"], marker: nil, timeout: 1)) == nil && Date().timeIntervalSince(before) < 5, "Outil bloqué")
+        for s in Subscriptions.services {
+            let script = Subscriptions.loginScript(s, installed: false, done: "/tmp/fini")
+            let file = FileManager.default.temporaryDirectory.appendingPathComponent("gaugee-test.sh")
+            try? script.write(to: file, atomically: true, encoding: .utf8)
+            let p = Process()
+            (p.executableURL, p.arguments) = (URL(fileURLWithPath: "/bin/bash"), ["-n", file.path])
+            try? p.run(); p.waitUntilExit()
+            check(p.terminationStatus == 0 && script.contains("| " + s.shell), "Script de connexion \(s.name)")
+        }
+
+        check(VolumeDrag.target(50, 20, 900, 900) == 70 && VolumeDrag.target(50, -80, 900, 900) == 0 && VolumeDrag.target(40, 30, 900, 30) == 100 && VolumeDrag.target(40, 0, 0, 0) == 40, "Réglage du volume")
+        check(OverlayPanel.snap(24, 1000) == 0 && OverlayPanel.snap(976, 1000) == 1 && OverlayPanel.snap(250, 1000) == 0.25 && OverlayPanel.snap(100, -5) == 0, "Aimant")
+        check(Settings.merge(order: ["a", "absent", "b"], shown: ["b", "a", "c"]) == ["b", "absent", "a", "c"], "Ordre")
+        let loaded = try? JSONDecoder().decode(Settings.self, from: Data(#"{"margin":-5,"opacity":0,"x":0.3,"y":9,"awakeLevels":{"a":99}}"#.utf8))
+        check(loaded?.margin == 0 && loaded?.opacity == 0.2 && loaded?.y == 1 && loaded?.cell == nil && loaded?.awakeLevel("a") == 40 && loaded?.awakeLevel("b") == 10 && Settings().cell == 2, "Réglages")
+        let tone = Speakers.Tone(rate: 48000, signal: Signal(level: 10, high: true))
+        let sound = (0..<48000).map { _ in tone.next() }
+        check(abs(sound[0]) < 0.001 && (sound.max() ?? 0) > 0.095 && (sound.max() ?? 1) <= 0.1, "Son anti-veille")
+
+        // Vraies lectures : rien n'est attendu d'une machine de test, sinon qu'elles aboutissent.
+        let real = Scanner().scan(pads: Scanner.pads(), monitors: Scanner.monitors())
+        print("Appareils de ce Mac : \(real.map { "\($0.name) (\($0.connection))" })")
+        for d in real where d.isSound { print("Volume de \(d.name) : \(String(describing: Audio.find(d.output!).flatMap(Audio.volume)))") }
+        if let output = real.first(where: { $0.output != nil })?.output {
+            let speakers = Speakers()
+            check(speakers.apply([output: Signal(level: 2, high: false)]).isEmpty, "Anti-veille sur une vraie sortie")
+            speakers.apply([:])
+        }
+
+        // Fenêtres, avec des appareils d'exemple ; les réglages de l'utilisateur ne sont ni lus ni modifiés.
+        var settings = Settings()
+        settings.volumes = ["speakers", "claude:300"]
+        settings.awake = ["speakers"]
+        let model = AppModel(settings: settings, persistent: false)
+        model.display([
+            Device(id: "m", name: "MX Master 3", kind: .mouse, connection: "Sans fil (récepteur USB)", battery: Battery(percent: 55)),
+            Device(id: "g", name: "DualSense Wireless Controller", kind: .gamepad, connection: "Bluetooth", battery: Battery(percent: 18, charging: true)),
+            Device(id: "a", name: "AirPods Pro", kind: .headset, connection: "Bluetooth", battery: Battery(percent: 100), note: "gauche 100 %, droite 100 %, boîtier 40 %"),
+            Device(id: "speakers", name: "Haut-parleurs du MacBook", kind: .speaker, connection: "Sortie audio · Intégrée", output: "speakers"),
+            Device(id: "d", name: "Studio Display", kind: .monitor, connection: "Écran")
+        ], subscriptions: [
+            Subscriptions.toRow("claude", "Claude", Quota(minutes: 300, percent: 23, reset: Date().addingTimeInterval(7200)), now: Date()),
+            Subscriptions.toRow("claude", "Claude", Quota(minutes: 10080, percent: 85, reset: Date().addingTimeInterval(200_000)), now: Date()),
+            Device(id: "codex", name: "ChatGPT", kind: .subscription, connection: "Non connecté", signIn: true)
+        ], volumes: ["speakers": Volume(percent: 42)])
+
+        Mouse.simulated = true
+        var opened = 0
+        let window = AppDelegate.makeWindow(model), overlay = OverlayPanel(model: model) { opened += 1 }
+        window.makeKeyAndOrderFront(nil)
+        func settle() { RunLoop.main.run(until: Date().addingTimeInterval(0.5)) }
+        settle()
+
+        func send(_ type: NSEvent.EventType, _ screen: NSPoint, clicks: Int = 1) {
+            let at = overlay.convertPoint(fromScreen: screen)
+            overlay.sendEvent(NSEvent.mouseEvent(with: type, location: at, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                                 windowNumber: overlay.windowNumber, context: nil, eventNumber: 0, clickCount: clicks, pressure: 1)!)
+        }
+        let area = OverlayPanel.target(model.settings).visibleFrame
+        check(overlay.isVisible && abs(overlay.frame.maxX - (area.maxX - 8)) <= 1 && abs(overlay.frame.maxY - (area.maxY - 8)) <= 1, "Indicateur en haut à droite \(overlay.frame) dans \(area)")
+        let width = overlay.frame.width
+        let edge = NSPoint(x: overlay.frame.minX + 5, y: overlay.frame.midY)
+        send(.leftMouseDown, edge)
+        send(.leftMouseDragged, NSPoint(x: area.midX, y: area.midY))
+        send(.leftMouseUp, NSPoint(x: area.midX, y: area.midY))
+        settle()
+        check(abs(overlay.frame.minX - (area.midX - 5)) <= 2 && abs(overlay.frame.midY - area.midY) <= 2, "Indicateur déplacé \(overlay.frame)")
+        send(.leftMouseDown, NSPoint(x: overlay.frame.minX + 5, y: overlay.frame.midY), clicks: 2)
+        check(opened == 1, "Double-clic")
+        check(overlay.frame.width == width, "Largeur constante")
+
+        if let folder = CommandLine.arguments.last, folder != "--selftest" {
+            func draw(_ view: NSView, _ name: String) {
+                guard let image = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return }
+                view.cacheDisplay(in: view.bounds, to: image)
+                try? image.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: folder).appendingPathComponent(name))
+            }
+            window.setContentSize(NSSize(width: 540, height: 1150))
+            let flyout = NSWindow(contentRect: .zero, styleMask: [.titled], backing: .buffered, defer: false)
+            flyout.contentView = NSHostingView(rootView: FlyoutView(model: model, open: {}, quit: {}))
+            flyout.setContentSize(flyout.contentView!.fittingSize)
+            flyout.orderFront(nil)
+            settle()
+            draw(window.contentView!, "fenetre.png")
+            draw(flyout.contentView!, "volet.png")
+            draw(overlay.contentView!, "indicateur.png")
+            model.settings.vertical = true
+            settle()
+            draw(overlay.contentView!, "indicateur-vertical.png")
+        }
+        print(failed == 0 ? "Tout est bon." : "\(failed) échec(s).")
+        exit(failed == 0 ? 0 : 1)
+    }
+}
