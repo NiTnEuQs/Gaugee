@@ -19,6 +19,9 @@ class DeviceRow : INotifyPropertyChanged
     public Visibility SignInVisibility => Device.SignIn ? Visibility.Visible : Visibility.Collapsed;
     public string SignInLabel => $"Se connecter à {Name}";
     public bool IsQuota => Device.Kind == Kind.Subscription;
+    // Dans l'indicateur ; un abonnement y a déjà un nom court à la place de l'icône.
+    public Visibility NameVisibility => settings.Names && !IsQuota ? Visibility.Visible : Visibility.Collapsed;
+    public double NameWidth => settings.NameWidth;
     public int? Percent => Device.Battery?.Percent ?? Volume?.Percent;
     public Visibility GaugeVisibility => Percent is not null ? Visibility.Visible : Visibility.Collapsed;
     public Visibility BatteryTipVisibility => IsSound || IsQuota ? Visibility.Hidden : Visibility.Visible; // garde sa place : les jauges restent alignées

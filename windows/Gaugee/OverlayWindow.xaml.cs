@@ -51,6 +51,16 @@ public partial class OverlayWindow : Window
         Arrange();
     }
 
+    // Un rappel seulement : il ne fait pas apparaître à lui seul un indicateur vide.
+    internal void ShowUpdate(string? version)
+    {
+        var visibility = version is null ? Visibility.Collapsed : Visibility.Visible;
+        UpdateItem.ToolTip = $"Gaugee {version} est disponible. Double-cliquez pour ouvrir la fenêtre.";
+        if (UpdateItem.Visibility == visibility) return;
+        UpdateItem.Visibility = visibility;
+        Arrange();
+    }
+
     void Arrange()
     {
         var orientation = settings.Vertical ? Orientation.Vertical : Orientation.Horizontal;

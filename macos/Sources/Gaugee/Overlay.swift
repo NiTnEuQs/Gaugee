@@ -63,6 +63,20 @@ extension EnvironmentValues {
     var openGaugee: (() -> Void)? { get { self[OpenKey.self] } set { self[OpenKey.self] = newValue } }
 }
 
+/// Donne à un texte sa largeur naturelle, sans dépasser la limite : il finit alors par « … ».
+struct Capped: Layout {
+    let width: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let size = subviews.first?.sizeThatFits(.unspecified) ?? .zero
+        return CGSize(width: min(size.width.rounded(.up), width), height: size.height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
+    }
+}
+
 struct OverlayView: View {
     @ObservedObject var model: AppModel
     let mouse: MouseArea
@@ -78,6 +92,10 @@ struct OverlayView: View {
                         else { Image(systemName: model.icon(device)).font(.system(size: 12)).frame(width: 18) }
                     }
                     .foregroundColor(.white).allowsHitTesting(false)
+                    if model.settings.names, device.label == nil {
+                        Capped(width: model.settings.nameWidth) { Text(device.name).font(.system(size: 12)).lineLimit(1).truncationMode(.tail) }
+                            .foregroundColor(.white).allowsHitTesting(false).accessibilityHidden(true) // déjà lu avec la jauge
+                    }
                     if model.settings.vertical { Spacer(minLength: 0).allowsHitTesting(false) }
                     GaugeInfo(model: model, device: device, stroke: .white.opacity(0.7), size: 12, tinted: true)
                 }
@@ -89,6 +107,17 @@ struct OverlayView: View {
                 }
                 .allowsHitTesting(false)
                 .accessibilityElement(children: .combine)
+            }
+            // Un rappel seulement : il ne fait pas apparaître à lui seul un indicateur vide.
+            if let update = model.update {
+                HStack(spacing: 5) {
+                    Image(systemName: "arrow.down.circle.fill")
+                    Text("MàJ").fontWeight(.semibold).fixedSize()
+                }
+                .font(.system(size: 12)).foregroundColor(Color(red: 0.30, green: 0.64, blue: 0.94))
+                .allowsHitTesting(false)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Gaugee \(update.version) est disponible")
             }
         }
         .fixedSize()

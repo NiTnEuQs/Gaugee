@@ -36,6 +36,8 @@ struct Settings: Codable, Equatable {
     var margin = 8.0
     var vertical = false
     var opacity = 0.9
+    var names = true                // nom des appareils à côté de leur icône, dans l'indicateur
+    var nameWidth = 100.0           // au-delà, le nom finit par « … » ; en points
     var order: [String] = []
     var hidden: Set<String> = []    // appareils décochés
     var volumes: Set<String> = []   // jauges affichées sur demande : volumes et abonnements
@@ -59,6 +61,8 @@ struct Settings: Codable, Equatable {
         margin = min(max(read(.margin, margin), 0), 60)
         vertical = read(.vertical, vertical)
         opacity = min(max(read(.opacity, opacity), 0.2), 1)
+        names = read(.names, names)
+        nameWidth = min(max(read(.nameWidth, nameWidth), 40), 300)
         order = read(.order, order)
         hidden = read(.hidden, hidden)
         volumes = read(.volumes, volumes)

@@ -21,10 +21,11 @@ jobs:
         run: ./windows/build.ps1
       - name: Self-test
         run: |
-          $p = Start-Process windows\dist\Gaugee.exe --selftest -Wait -PassThru
+          $p = Start-Process windows\dist\Gaugee.exe "--selftest", "$env:RUNNER_TEMP\shots" -Wait -PassThru
+          Get-Content "$env:RUNNER_TEMP\shots\largeurs.txt" -ErrorAction Ignore
           if ($p.ExitCode) { throw "Self-test $($p.ExitCode) failed" }
       - name: Upgrade from Pereeph, launch, update, uninstall
-        run: ./windows/test-setup.ps1 -Screenshot "$env:RUNNER_TEMP\windows.png"
+        run: ./windows/test-setup.ps1 -Screenshot "$env:RUNNER_TEMP\shots\bureau.png"
       - uses: actions/upload-artifact@v4
         with:
           name: Gaugee-Windows
@@ -34,7 +35,7 @@ jobs:
         if: always()
         with:
           name: screenshots-windows
-          path: ${{ runner.temp }}/windows.png
+          path: ${{ runner.temp }}/shots
 
   macos:
     runs-on: macos-26-intel # les machines arm64 gratuites sont saturées ; l'app est construite pour les deux

@@ -31,6 +31,17 @@ if (Test-Path $claude) { throw 'Claude Code est déjà installé.' }
 $json = '[{"pid":1,"cwd":"C:\\Dev\\Site","kind":"interactive","startedAt":1,"sessionId":"a","name":"Refonte du site","status":"busy"},{"pid":2,"cwd":"C:\\Dev\\api","kind":"interactive","startedAt":2,"sessionId":"b","name":"api-25","status":"waiting","waitingFor":"permission prompt"}]'
 "@echo off`r`nif not `"%1`"==`"agents`" exit /b 1`r`necho lu> `"%~dp0gaugee-agents.txt`"`r`necho $json" | Set-Content $claude -Encoding ascii
 
+# Fausse publication 99.0 (le même installateur) : signalée d'abord, installée seule plus loin.
+$web = Join-Path $env:RUNNER_TEMP 'maj'
+[void](New-Item $web -ItemType Directory -Force)
+Copy-Item $setup "$web\Gaugee-Setup-99.0.exe"
+$digest = 'sha256:' + (Get-FileHash $setup -Algorithm SHA256).Hash.ToLower()
+@{ tag_name = 'v99.0'; html_url = 'https://github.com/'; assets = @(@{ name = 'Gaugee-Setup-99.0.exe'; digest = $digest; browser_download_url = 'http://127.0.0.1:8765/Gaugee-Setup-99.0.exe' }) } |
+    ConvertTo-Json -Depth 4 | Set-Content "$web\latest.json"
+$server = Start-Process python "-m http.server 8765 --bind 127.0.0.1 --directory `"$web`"" -PassThru -WindowStyle Hidden
+Start-Sleep 3
+$env:GAUGEE_UPDATE_URL = 'http://127.0.0.1:8765/latest.json'
+
 $app = Start-Process "$programs\Gaugee\Gaugee.exe" -PassThru
 Start-Sleep 20
 $app.Refresh()
@@ -43,6 +54,7 @@ $texts = foreach ($w in $A::RootElement.FindAll('Children', $mine)) { foreach ($
 $texts | Where-Object { $_ -match 'agent|api-25|Refonte' }
 Check 'agents dans la fenêtre' ($texts -contains 'Gaugee > 1 agent au travail, 1 agent vous attend.')
 Check "agents dans l'indicateur" (($texts -like '*indicateur > api-25') -and ($texts -like '*indicateur > Refonte du site'))
+Check "mise à jour signalée dans l'indicateur" ($texts -like '*indicateur > MàJ')
 if ($Screenshot) {
     Add-Type -AssemblyName System.Windows.Forms, System.Drawing
     $b = [Windows.Forms.Screen]::PrimaryScreen.Bounds
@@ -55,20 +67,11 @@ Remove-Item $claude, "$(Split-Path $claude)\gaugee-agents.txt"
 $p = Start-Process $setup /S -Wait -PassThru
 Check 'réinstallation par-dessus' ($p.ExitCode -eq 0 -and $app.HasExited)
 
-# Fausse publication 99.0 (le même installateur) : elle doit s'installer seule, une seule fois.
-$web = Join-Path $env:RUNNER_TEMP 'maj'
-[void](New-Item $web -ItemType Directory -Force)
-Copy-Item $setup "$web\Gaugee-Setup-99.0.exe"
-$digest = 'sha256:' + (Get-FileHash $setup -Algorithm SHA256).Hash.ToLower()
-@{ tag_name = 'v99.0'; html_url = 'https://github.com/'; assets = @(@{ name = 'Gaugee-Setup-99.0.exe'; digest = $digest; browser_download_url = 'http://127.0.0.1:8765/Gaugee-Setup-99.0.exe' }) } |
-    ConvertTo-Json -Depth 4 | Set-Content "$web\latest.json"
-$server = Start-Process python "-m http.server 8765 --bind 127.0.0.1 --directory `"$web`"" -PassThru -WindowStyle Hidden
-Start-Sleep 3
+# Mise à jour automatique : la 99.0 doit s'installer seule, une seule fois.
 $file = "$env:APPDATA\Gaugee\settings.json"
 $settings = Get-Content $file -Raw | ConvertFrom-Json
 $settings | Add-Member AutoUpdate $true -Force
 $settings | ConvertTo-Json -Depth 5 | Set-Content $file
-$env:GAUGEE_UPDATE_URL = 'http://127.0.0.1:8765/latest.json'
 $before = Start-Process "$programs\Gaugee\Gaugee.exe" --tray -PassThru
 for ($i = 0; $i -lt 120 -and -not ($before.HasExited -and (Get-Process Gaugee -ErrorAction Ignore)); $i++) { Start-Sleep 1 }
 $after = Get-Process Gaugee -ErrorAction Ignore

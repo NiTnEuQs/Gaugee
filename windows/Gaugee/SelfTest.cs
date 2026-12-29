@@ -1,9 +1,13 @@
+using System.IO;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+
 namespace Gaugee;
 
-/// <summary>Vérifie le décodage des batteries : « Gaugee.exe --selftest » renvoie 0 si tout est bon.</summary>
+/// <summary>Vérifie le décodage des batteries : « Gaugee.exe --selftest [dossier des captures] » renvoie 0 si tout est bon.</summary>
 static class SelfTest
 {
-    public static int Run()
+    public static int Run(string? folder)
     {
         byte[] Pad(int size, byte id, int offset, byte status) { var r = new byte[size]; r[0] = id; r[offset] = status; return r; }
         // Réponse réelle du service Flydigi (identifiants de la manette masqués).
@@ -77,8 +81,55 @@ static class SelfTest
             Updates.IsNewer("1.5.1", "1.5") && !Updates.IsNewer("1.5.0", "1.5") && !Updates.IsNewer("1.4", "1.5") && !Updates.IsNewer("test", "1.5"),
             Updates.Status(null, true, "1.10") == "Gaugee est à jour." && Updates.Status(update, false, null) == "La version 1.10 est disponible.",
             Updates.Status(update, true, "1.9").EndsWith("à la fermeture de cette fenêtre.") && Updates.Status(update, true, "1.10").Contains("n'a pas pu"),
-            Settings.Parse("{}") is { AutoUpdate: false, UpdateTried: null }
+            Settings.Parse("{}") is { AutoUpdate: false, UpdateTried: null },
+            Settings.Parse("{}") is { Names: true, NameWidth: 100 } && Settings.Parse("""{"NameWidth":9999}""") is { NameWidth: 300 },
+            Overlay(folder)
         };
         return Array.IndexOf(results, false) + 1; // code de sortie = numéro du premier test en échec
+    }
+
+    /// <summary>Vrai indicateur, avec des appareils d'exemple ; les réglages de l'utilisateur ne sont ni lus ni modifiés.</summary>
+    static bool Overlay(string? folder)
+    {
+        var settings = new Settings { Opacity = 1, Volumes = { "claude:300" } };
+        var overlay = new OverlayWindow(settings);
+        var rows = new List<DeviceRow>
+        {
+            new(new("m", "MX Master 3", Kind.Mouse, "", new(55, false)), settings),
+            new(new("g", "DualSense Wireless Controller", Kind.Gamepad, "", new(18, true)), settings),
+            new(new("claude:300", "Claude", Kind.Subscription, "", new(23, false), Label: "Claude 5h"), settings)
+        };
+        double Width(bool names, int width)
+        {
+            (settings.Names, settings.NameWidth) = (names, width);
+            overlay.Apply(rows);
+            overlay.UpdateLayout();
+            return overlay.ActualWidth;
+        }
+        void Draw(string name)
+        {
+            if (folder is null) return;
+            overlay.UpdateLayout();
+            var image = new RenderTargetBitmap((int)Math.Ceiling(overlay.ActualWidth * 2), (int)Math.Ceiling(overlay.ActualHeight * 2), 192, 192, PixelFormats.Pbgra32);
+            image.Render(overlay);
+            var png = new PngBitmapEncoder { Frames = { BitmapFrame.Create(image) } };
+            Directory.CreateDirectory(folder);
+            using var file = File.Create(Path.Combine(folder, name));
+            png.Save(file);
+        }
+        double none = Width(false, 100), all = Width(true, 300), cut = Width(true, 40), normal = Width(true, 100);
+        Draw("indicateur.png");
+        overlay.ShowUpdate("1.10");
+        overlay.UpdateLayout();
+        double update = overlay.ActualWidth;
+        Draw("indicateur-maj.png");
+        settings.Vertical = true;
+        Width(true, 100);
+        Draw("indicateur-vertical.png");
+        overlay.ShowUpdate(null);
+        overlay.Apply(new());
+        if (folder is not null) File.WriteAllText(Path.Combine(folder, "largeurs.txt"), $"sans nom {none}, coupés à 40 {cut}, à 100 {normal}, à 300 {all}, avec MàJ {update}, visible {overlay.IsVisible}");
+        // Deux noms de 40 pixels au plus, avec leur marge de 8 ; la coupe tombe entre deux lettres, donc un peu avant.
+        return cut - none is > 60 and <= 97 && cut < normal && normal < all && update > normal + 20 && !overlay.IsVisible;
     }
 }
