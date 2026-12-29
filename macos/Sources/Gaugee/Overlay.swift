@@ -113,8 +113,8 @@ final class OverlayPanel: NSPanel {
         host = NSHostingView(rootView: AnyView(OverlayView(model: model, mouse: mouse).environment(\.openGaugee, open)))
         contentView = host
         // objectWillChange précède le changement : on place la fenêtre au tour suivant.
-        model.objectWillChange.receive(on: DispatchQueue.main).sink { [weak self] _ in self?.update() }.store(in: &watching)
-        update()
+        model.objectWillChange.receive(on: DispatchQueue.main).sink { [weak self] _ in self?.refresh() }.store(in: &watching)
+        refresh()
     }
 
     override var canBecomeKey: Bool { false }
@@ -125,7 +125,7 @@ final class OverlayPanel: NSPanel {
         NSScreen.screens.first { $0.identifier == s.screen } ?? NSScreen.screens.first ?? NSScreen()
     }
 
-    func update() {
+    func refresh() {
         alphaValue = model.settings.opacity
         guard !model.overlayRows.isEmpty, !NSScreen.screens.isEmpty else { orderOut(nil); return }
         host.layoutSubtreeIfNeeded()

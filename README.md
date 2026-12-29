@@ -19,7 +19,7 @@ Batterie des périphériques, volume du son et utilisation des abonnements IA, t
 
 ## Compiler
 
-La version se change dans `VERSION`. GitHub Actions construit et teste les deux installeurs à chaque envoi ; une étiquette `v<version>` les publie.
+La version se change dans `VERSION`. GitHub Actions construit et teste les deux installeurs à chaque envoi. Lancé à la main (Actions → Build → Run workflow), il prépare aussi un brouillon de publication, décrit par `RELEASE.md`.
 
 - **Windows** : `.\windows\build.ps1` (SDK .NET 10). Tests : `windows\dist\Gaugee.exe --selftest`, code de sortie 0 = OK.
 - **macOS** : `./macos/build.sh` (Xcode). Tests : `Gaugee.app/Contents/MacOS/Gaugee --selftest`.
