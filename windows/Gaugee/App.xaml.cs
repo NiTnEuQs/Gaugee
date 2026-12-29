@@ -172,7 +172,7 @@ public partial class App : Application
     async void InstallUpdate(bool automatic)
     {
         if (updating || update is not { } next) return;
-        if (next.Url is null) { MainWindow.OpenPage(next.Page); return; }
+        if (next.Url is null) { Gaugee.MainWindow.OpenPage(next.Page); return; }
         updating = true;
         ShowUpdate($"Téléchargement de la version {next.Version}…");
         string? failure = null;
