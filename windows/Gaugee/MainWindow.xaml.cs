@@ -31,6 +31,7 @@ public partial class MainWindow : Window
         MarginSlider.Value = settings.Margin;
         OpacitySlider.Value = settings.Opacity * 100;
         OverlayOn.IsChecked = settings.OverlayEnabled;
+        AgentsOn.IsChecked = settings.Agents;
         (settings.Vertical ? VerticalLayout : HorizontalLayout).IsChecked = true;
         try
         {
@@ -114,12 +115,19 @@ public partial class MainWindow : Window
         Status.Text = List.Items.Count == 0 ? "Aucun périphérique connecté." : "Cochez les appareils à afficher dans l'indicateur. Glissez une ligne pour la déplacer.";
     }
 
+    internal void ShowAgents(string status)
+    {
+        AgentStatus.Text = status;
+        AgentStatus.Visibility = status == "" ? Visibility.Collapsed : Visibility.Visible;
+    }
+
     internal void ShowError(string message) => Status.Text = message;
 
     void OnChanged(object sender, RoutedEventArgs e)
     {
         if (loading) return;
         settings.OverlayEnabled = OverlayOn.IsChecked == true;
+        settings.Agents = AgentsOn.IsChecked == true;
         // Ne mémorise l'écran que sur choix explicite, pour y revenir s'il est débranché puis rebranché.
         if (sender == Screens && Screens.SelectedIndex >= 0) settings.Screen = screens[Screens.SelectedIndex].DeviceName;
         if (sender == PositionGrid && PositionGrid.SelectedIndex >= 0) (settings.Position, settings.X, settings.Y) = (PositionGrid.SelectedIndex, null, null);

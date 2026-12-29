@@ -12,8 +12,9 @@ public partial class App : Application
     readonly Volumes volumes = new();
     List<Device>? devices;
     List<DeviceRow> rows = new(), subscriptions = new();
+    List<Agent> agents = new();
     readonly Speakers speakers = new();
-    bool scanning, scanAgain, asking, askAgain, guarding, guardAgain, speakersFailed;
+    bool scanning, scanAgain, asking, askAgain, guarding, guardAgain, speakersFailed, readingAgents, agentsOn;
     MainWindow main = null!;
     FlyoutWindow flyout = null!;
     OverlayWindow overlay = null!;
@@ -39,7 +40,12 @@ public partial class App : Application
         main = new MainWindow(settings);
         flyout = new FlyoutWindow();
         overlay = new OverlayWindow(settings);
-        settings.Changed += () => { overlay.Apply(AllRows()); KeepSpeakersAwake(); };
+        settings.Changed += () =>
+        {
+            overlay.Apply(AllRows());
+            KeepSpeakersAwake();
+            if (settings.Agents != agentsOn) ReadAgents();
+        };
         overlay.Moved += main.LoadPlacement;
         overlay.OpenRequested += ShowMain;
         main.DevicesChanged += Refresh;
@@ -65,10 +71,12 @@ public partial class App : Application
         new DispatcherTimer(TimeSpan.FromMilliseconds(250), DispatcherPriority.Background, (_, _) => ReadVolumes(), Dispatcher).Start();
 
         new DispatcherTimer(TimeSpan.FromMinutes(5), DispatcherPriority.Background, (_, _) => ReadSubscriptions(), Dispatcher).Start();
+        new DispatcherTimer(TimeSpan.FromSeconds(5), DispatcherPriority.Background, (_, _) => ReadAgents(), Dispatcher).Start();
 
         if (!trayOnly) ShowMain();
         else ReadSubscriptions();
         Refresh();
+        ReadAgents();
     }
 
     void OnDisplayChanged(object? sender, EventArgs e) => Dispatcher.BeginInvoke(() => { main.LoadPlacement(); overlay.Apply(AllRows()); });
@@ -102,6 +110,29 @@ public partial class App : Application
             } while (askAgain);
         }
         finally { asking = false; }
+    }
+
+    async void ReadAgents()
+    {
+        agentsOn = settings.Agents;
+        if (!agentsOn) { ShowAgents(new(new(), "")); return; }
+        if (readingAgents) return;
+        readingAgents = true;
+        try
+        {
+            var reading = await Task.Run(Agents.Read);
+            if (settings.Agents) ShowAgents(reading); // décoché entre-temps
+        }
+        finally { readingAgents = false; }
+    }
+
+    void ShowAgents(Agents.Reading reading)
+    {
+        main.ShowAgents(reading.Status);
+        if (reading.Found.SequenceEqual(agents)) return;
+        agents = reading.Found;
+        flyout.ShowAgents(agents);
+        overlay.ShowAgents(Agents.Shorten(agents));
     }
 
     async void Refresh()

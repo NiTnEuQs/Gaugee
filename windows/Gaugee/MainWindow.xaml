@@ -106,10 +106,19 @@
       <TextBlock TextWrapping="Wrap" FontSize="12" Margin="0,4,0,0" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                  Hyperlink.RequestNavigate="OnLink">Pas encore lisibles ici, à voir sur le web : <Hyperlink NavigateUri="https://gemini.google.com/">Gemini</Hyperlink>, <Hyperlink NavigateUri="https://cursor.com/dashboard/usage">Cursor</Hyperlink>, <Hyperlink NavigateUri="https://grok.com/dashboard">Grok Bot</Hyperlink>.</TextBlock>
 
+      <TextBlock Style="{StaticResource Title}" Text="Agents IA" Margin="0,20,0,12"/>
+      <Border Style="{StaticResource Card}">
+        <StackPanel>
+          <CheckBox x:Name="AgentsOn" Content="Afficher les agents Claude Code au travail" Checked="OnChanged" Unchecked="OnChanged"
+                    ToolTip="Dans l'indicateur et le volet. Point vert : au travail ; point orange : vous attend."/>
+          <TextBlock x:Name="AgentStatus" TextWrapping="Wrap" FontSize="12" Margin="28,2,0,0" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+        </StackPanel>
+      </Border>
+
       <TextBlock Style="{StaticResource Title}" Text="Indicateur à l'écran" Margin="0,20,0,12"/>
       <Border Style="{StaticResource Card}">
         <StackPanel>
-          <CheckBox x:Name="OverlayOn" Content="Afficher les appareils cochés au premier plan" Checked="OnChanged" Unchecked="OnChanged"/>
+          <CheckBox x:Name="OverlayOn" Content="Afficher l'indicateur au premier plan" Checked="OnChanged" Unchecked="OnChanged"/>
           <Grid IsEnabled="{Binding IsChecked, ElementName=OverlayOn}" Margin="0,12,0,0">
             <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="220"/></Grid.ColumnDefinitions>
             <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>

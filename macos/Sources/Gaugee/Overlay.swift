@@ -82,6 +82,14 @@ struct OverlayView: View {
                     GaugeInfo(model: model, device: device, stroke: .white.opacity(0.7), size: 12, tinted: true)
                 }
             }
+            ForEach(model.overlayAgents) { agent in
+                HStack(spacing: 7) {
+                    Circle().fill(agent.color).frame(width: 8, height: 8)
+                    Text(agent.shortName).font(.system(size: 12)).foregroundColor(.white).fixedSize()
+                }
+                .allowsHitTesting(false)
+                .accessibilityElement(children: .combine)
+            }
         }
         .fixedSize()
         .padding(.horizontal, 11).padding(.vertical, 6)
@@ -127,7 +135,7 @@ final class OverlayPanel: NSPanel {
 
     func refresh() {
         alphaValue = model.settings.opacity
-        guard !model.overlayRows.isEmpty, !NSScreen.screens.isEmpty else { orderOut(nil); return }
+        guard !(model.overlayRows.isEmpty && model.overlayAgents.isEmpty), !NSScreen.screens.isEmpty else { orderOut(nil); return }
         host.layoutSubtreeIfNeeded()
         place()
         if !isVisible { orderFrontRegardless() }

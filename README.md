@@ -1,6 +1,6 @@
 # Gaugee
 
-Batterie des périphériques, volume du son et utilisation des abonnements IA, toujours visibles. Pour Windows 11 et macOS 13 ou plus. Anciennement Pereeph.
+Batterie des périphériques, volume du son, utilisation des abonnements IA et agents Claude Code au travail, toujours visibles. Pour Windows 11 et macOS 13 ou plus. Anciennement Pereeph.
 
 ## Installer
 
@@ -13,6 +13,7 @@ Batterie des périphériques, volume du son et utilisation des abonnements IA, t
 - **Trier** : glisser une ligne dans la fenêtre (ou Ctrl + flèche haut/bas sous Windows) ; l'ordre vaut aussi pour le volet et l'indicateur.
 - **Indicateur** : le glisser à la souris pour le placer sur n'importe quel écran ; près d'un bord, il s'y colle en gardant la marge réglée dans la fenêtre (8 px par défaut). Double-clic = fenêtre. Il retient les clics quand la souris le survole.
 - **Abonnements** : part déjà utilisée de Claude (`claude`), ChatGPT (`codex`), Grok (`grok`) et Muse Code (`muse`), relue toutes les 5 minutes et à l'ouverture de la fenêtre. « Se connecter » installe si besoin l'outil officiel (après accord), puis ouvre la page de connexion dans le navigateur. Gaugee interroge seulement ces outils ; il ne lit ni mot de passe ni jeton. La lecture de Claude passe par une fonction qu'Anthropic déclare expérimentale (`get_usage`) : elle peut changer. Gemini, Cursor et Grok Bot n'ont pas d'outil équivalent.
+- **Agents IA** : chaque agent Claude Code au travail sur cet ordinateur a sa ligne dans le volet et son nom dans l'indicateur (4 éléments au plus, puis « +N »). Point vert : au travail ; point orange : il attend votre réponse ou votre autorisation. Un agent inactif n'est pas affiché. L'état est relu toutes les 5 secondes avec `claude agents --json`, prévu par Anthropic pour cet usage : aucun réglage de Claude Code n'est modifié. Il faut l'outil `claude` ; les agents qui tournent dans le cloud ou dans WSL ne sont pas vus.
 - **Démarrage automatique** : case « Lancer au démarrage de Windows » ou « Ouvrir à la connexion » (Mac) dans la fenêtre ; l'app démarre alors dans la zone de notification.
 - **Enceintes** : chaque sortie audio active a sa ligne. « Empêcher la mise en veille » y joue en continu un son inaudible (20 Hz ou, pour les petites enceintes, 19 kHz ; force réglable, 10 % par défaut) ; la case de droite affiche son volume dans l'indicateur. Clic maintenu sur la jauge puis glisser : gauche baisse, droite augmente.
 - **Couleurs** : volume en bleu, gris si muet. Batterie : vert au-dessus de 50 %, orange de 21 à 50 %, rouge à 20 % et moins.

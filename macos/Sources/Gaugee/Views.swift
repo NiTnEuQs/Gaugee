@@ -59,6 +59,21 @@ struct DeviceInfo: View {
     }
 }
 
+struct AgentInfo: View {
+    let agent: Agent
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Circle().fill(agent.color).frame(width: 10, height: 10).frame(width: 24)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(agent.name).fontWeight(.semibold).lineLimit(1).truncationMode(.tail).help(agent.name)
+                Text(agent.details).font(.system(size: 11)).foregroundColor(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+        }
+    }
+}
+
 struct MainView: View {
     @ObservedObject var model: AppModel
     private static let cells = ["En haut à gauche", "En haut au centre", "En haut à droite", "Au milieu à gauche", "Au centre", "Au milieu à droite",
@@ -98,6 +113,12 @@ struct MainView: View {
                     Text("Pas encore lisibles ici, à voir sur le web : [Gemini](https://gemini.google.com/), [Cursor](https://cursor.com/dashboard/usage), [Grok Bot](https://grok.com/dashboard).")
                         .font(.system(size: 11)).foregroundColor(.secondary)
                 } header: { title("Abonnements") }
+
+                Section {
+                    Toggle("Afficher les agents Claude Code au travail", isOn: $model.settings.agents).toggleStyle(.checkbox)
+                        .help("Dans l'indicateur et le volet. Point vert : au travail ; point orange : vous attend.")
+                    if !model.agentStatus.isEmpty { note(model.agentStatus) }
+                } header: { title("Agents IA") }
 
                 Section { indicator } header: { title("Indicateur à l'écran") }
 
@@ -156,7 +177,7 @@ struct MainView: View {
     }
 
     @ViewBuilder private var indicator: some View {
-        Toggle("Afficher les appareils cochés au premier plan", isOn: $model.settings.overlayEnabled).toggleStyle(.checkbox)
+        Toggle("Afficher l'indicateur au premier plan", isOn: $model.settings.overlayEnabled).toggleStyle(.checkbox)
         Group {
             Picker("Écran", selection: Binding(get: { OverlayPanel.target(model.settings).identifier }, set: { model.settings.screen = $0 })) {
                 ForEach(model.screens, id: \.identifier) { s in
@@ -206,11 +227,15 @@ struct FlyoutView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if model.gauges.isEmpty { Text(model.status).foregroundColor(.secondary).padding(16) }
+            if model.gauges.isEmpty && model.agents.isEmpty { Text(model.status).foregroundColor(.secondary).padding(16) }
             ScrollView {
-                VStack(spacing: 14) { ForEach(model.gauges) { DeviceInfo(model: model, device: $0) } }.padding(16)
+                VStack(spacing: 14) {
+                    ForEach(model.agents) { AgentInfo(agent: $0) }
+                    ForEach(model.gauges) { DeviceInfo(model: model, device: $0) }
+                }
+                .padding(16)
             }
-            .frame(height: min(CGFloat(model.gauges.count) * 52 + 24, 480))
+            .frame(height: min(CGFloat(model.gauges.count + model.agents.count) * 52 + 24, 480))
             Divider()
             HStack {
                 Button("Ouvrir", action: open)
