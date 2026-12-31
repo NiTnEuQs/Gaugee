@@ -26,7 +26,8 @@
       <Grid Width="{Binding Width, RelativeSource={RelativeSource AncestorType=ContentControl}}"
             Height="{Binding Height, RelativeSource={RelativeSource AncestorType=ContentControl}}">
         <Ellipse x:Name="Wave" Fill="{Binding Color}" RenderTransformOrigin="0.5,0.5">
-          <Ellipse.RenderTransform><ScaleTransform/></Ellipse.RenderTransform>
+          <!-- Sans nom, WPF partage et fige cet objet entre les points : l'animer ferait planter l'app. -->
+          <Ellipse.RenderTransform><ScaleTransform x:Name="WaveScale"/></Ellipse.RenderTransform>
           <Ellipse.Style>
             <Style TargetType="Ellipse">
               <Setter Property="Opacity" Value="0"/>
