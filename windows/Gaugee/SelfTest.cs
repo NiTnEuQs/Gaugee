@@ -1,6 +1,9 @@
 using System.IO;
+using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+using Ellipse = System.Windows.Shapes.Ellipse;
 
 namespace Gaugee;
 
@@ -83,9 +86,51 @@ static class SelfTest
             Updates.Status(update, true, "1.9").EndsWith("à la fermeture de cette fenêtre.") && Updates.Status(update, true, "1.10").Contains("n'a pas pu"),
             Settings.Parse("{}") is { AutoUpdate: false, UpdateTried: null },
             Settings.Parse("{}") is { Names: true, NameWidth: 100 } && Settings.Parse("""{"NameWidth":9999}""") is { NameWidth: 300 },
-            Overlay(folder)
+            Overlay(folder),
+            Dots(folder)
         };
         return Array.IndexOf(results, false) + 1; // code de sortie = numéro du premier test en échec
+    }
+
+    /// <summary>Dans l'indicateur, seul le point d'un agent au travail s'anime, sans changer la taille de l'indicateur.</summary>
+    static bool Dots(string? folder)
+    {
+        var overlay = new OverlayWindow(new Settings { Opacity = 1 });
+        overlay.ShowAgents(new() { new("w", "api", "", true), new("b", "site", "", false) });
+        overlay.UpdateLayout();
+        double width = overlay.ActualWidth;
+        var waves = Find(overlay).ToList();
+        var seen = new List<string>();
+        bool still = true, moved = false;
+        for (int i = 0; i < 5; i++)
+        {
+            var frame = new DispatcherFrame();
+            new DispatcherTimer(TimeSpan.FromMilliseconds(250), DispatcherPriority.Background, (t, _) => { ((DispatcherTimer)t!).Stop(); frame.Continue = false; }, Dispatcher.CurrentDispatcher).Start();
+            Dispatcher.PushFrame(frame);
+            var state = waves.Select(w => (Scale: ((ScaleTransform)w.RenderTransform).ScaleX, w.Opacity)).ToList();
+            seen.Add(string.Join(" ", state.Select(s => $"{s.Scale:0.00}/{s.Opacity:0.00}")));
+            if (state.Count != 2) break;
+            still &= state[0] == (1, 0);
+            moved |= state[1] is { Scale: > 1.1, Opacity: > 0 and < 0.7 };
+            if (folder is not null) Save(overlay, Path.Combine(folder, $"indicateur-agents-{i + 1}.png"));
+        }
+        bool sameSize = overlay.ActualWidth == width;
+        overlay.ShowAgents(new());
+        if (folder is not null) File.AppendAllText(Path.Combine(folder, "largeurs.txt"), $"\nanimations Windows {SystemParameters.ClientAreaAnimation}, points (taille/opacité) : {string.Join(" ; ", seen)}");
+        return waves.Count == 2 && still && moved == SystemParameters.ClientAreaAnimation && sameSize;
+
+        static IEnumerable<Ellipse> Find(DependencyObject parent) => Enumerable.Range(0, VisualTreeHelper.GetChildrenCount(parent))
+            .Select(i => VisualTreeHelper.GetChild(parent, i)).SelectMany(c => c is Ellipse { Name: "Wave" } e ? new[] { e } : Find(c));
+    }
+
+    static void Save(Window window, string path)
+    {
+        var image = new RenderTargetBitmap((int)Math.Ceiling(window.ActualWidth * 2), (int)Math.Ceiling(window.ActualHeight * 2), 192, 192, PixelFormats.Pbgra32);
+        image.Render(window);
+        var png = new PngBitmapEncoder { Frames = { BitmapFrame.Create(image) } };
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        using var file = File.Create(path);
+        png.Save(file);
     }
 
     /// <summary>Vrai indicateur, avec des appareils d'exemple ; les réglages de l'utilisateur ne sont ni lus ni modifiés.</summary>
@@ -110,12 +155,7 @@ static class SelfTest
         {
             if (folder is null) return;
             overlay.UpdateLayout();
-            var image = new RenderTargetBitmap((int)Math.Ceiling(overlay.ActualWidth * 2), (int)Math.Ceiling(overlay.ActualHeight * 2), 192, 192, PixelFormats.Pbgra32);
-            image.Render(overlay);
-            var png = new PngBitmapEncoder { Frames = { BitmapFrame.Create(image) } };
-            Directory.CreateDirectory(folder);
-            using var file = File.Create(Path.Combine(folder, name));
-            png.Save(file);
+            Save(overlay, Path.Combine(folder, name));
         }
         double none = Width(false, 100), all = Width(true, 300), cut = Width(true, 40), normal = Width(true, 100);
         Draw("indicateur.png");

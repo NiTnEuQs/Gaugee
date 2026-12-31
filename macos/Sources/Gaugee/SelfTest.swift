@@ -57,6 +57,9 @@ enum SelfTest {
         check(Agents.summary(agents) == "2 agents au travail, 2 agents vous attendent." && Agents.summary([]) == "Aucun agent au travail.", "Agents : résumé")
         check(Agents.shorten(agents).count == 4 && Agents.shorten(agents + agents).last?.name == "+5" && (try? Agents.parse("non")) == nil, "Agents : liste courte")
 
+        let start = AgentDot.wave(at: Date(timeIntervalSinceReferenceDate: 3)), middle = AgentDot.wave(at: Date(timeIntervalSinceReferenceDate: 3.75))
+        check(start == (1, 0.7) && abs(middle.scale - 1.6) < 0.001 && abs(middle.opacity - 0.35) < 0.001, "Agents : onde du point")
+
         func release(_ tag: String, _ name: String, _ digest: String) -> Update? {
             (try? Updates.parse(Data(#"{"tag_name":"\#(tag)","html_url":"https://page","assets":[{"name":"captures.zip","digest":"sha256:00","browser_download_url":"https://zip"},{"name":"\#(name)","digest":\#(digest),"browser_download_url":"https://dmg"}]}"#.utf8), current: "1.9")) ?? nil
         }
@@ -152,6 +155,15 @@ enum SelfTest {
         settle()
         let withAgents = overlay.frame.width
         check(withAgents > width + 100, "Agents dans l'indicateur")
+        func picture() -> Data? {
+            let view = overlay.contentView!
+            guard let image = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return nil }
+            view.cacheDisplay(in: view.bounds, to: image)
+            return image.tiffRepresentation
+        }
+        let calm = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion, first = picture()
+        settle()
+        check(first != nil && (picture() != first) == !calm && overlay.frame.width == withAgents, "Agents : point animé (animations réduites : \(calm))")
         model.display(update: update)
         settle()
         let updated = overlay.frame.width

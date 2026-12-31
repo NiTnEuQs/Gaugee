@@ -102,7 +102,7 @@ struct OverlayView: View {
             }
             ForEach(model.overlayAgents) { agent in
                 HStack(spacing: 7) {
-                    Circle().fill(agent.color).frame(width: 8, height: 8)
+                    AgentDot(agent: agent, size: 8)
                     Text(agent.shortName).font(.system(size: 12)).foregroundColor(.white).fixedSize()
                 }
                 .allowsHitTesting(false)

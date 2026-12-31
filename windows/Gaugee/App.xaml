@@ -20,6 +20,42 @@
       </StackPanel>
     </DataTemplate>
 
+    <!-- Point d'un agent, à la taille du ContentControl. Au travail, une onde s'en échappe ; en attente, ou si Windows
+         est réglé sans animations, il reste fixe. L'animation s'arrête quand le point n'est plus à l'écran. -->
+    <DataTemplate x:Key="AgentDot">
+      <Grid Width="{Binding Width, RelativeSource={RelativeSource AncestorType=ContentControl}}"
+            Height="{Binding Height, RelativeSource={RelativeSource AncestorType=ContentControl}}">
+        <Ellipse x:Name="Wave" Fill="{Binding Color}" RenderTransformOrigin="0.5,0.5">
+          <Ellipse.RenderTransform><ScaleTransform/></Ellipse.RenderTransform>
+          <Ellipse.Style>
+            <Style TargetType="Ellipse">
+              <Setter Property="Opacity" Value="0"/>
+              <Style.Triggers>
+                <MultiDataTrigger>
+                  <MultiDataTrigger.Conditions>
+                    <Condition Binding="{Binding Waiting}" Value="False"/>
+                    <Condition Binding="{Binding IsVisible, RelativeSource={RelativeSource Self}}" Value="True"/>
+                    <Condition Binding="{Binding Path=(SystemParameters.ClientAreaAnimation)}" Value="True"/>
+                  </MultiDataTrigger.Conditions>
+                  <MultiDataTrigger.EnterActions>
+                    <BeginStoryboard x:Name="Working">
+                      <Storyboard RepeatBehavior="Forever" Timeline.DesiredFrameRate="30">
+                        <DoubleAnimation Storyboard.TargetProperty="Opacity" From="0.7" To="0" Duration="0:0:1.5"/>
+                        <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)" From="1" To="2.2" Duration="0:0:1.5"/>
+                        <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)" From="1" To="2.2" Duration="0:0:1.5"/>
+                      </Storyboard>
+                    </BeginStoryboard>
+                  </MultiDataTrigger.EnterActions>
+                  <MultiDataTrigger.ExitActions><StopStoryboard BeginStoryboardName="Working"/></MultiDataTrigger.ExitActions>
+                </MultiDataTrigger>
+              </Style.Triggers>
+            </Style>
+          </Ellipse.Style>
+        </Ellipse>
+        <Ellipse Fill="{Binding Color}"/>
+      </Grid>
+    </DataTemplate>
+
     <DataTemplate x:Key="BatteryInfo">
       <StackPanel Orientation="Horizontal" Visibility="{Binding GaugeVisibility}"
                   Background="Transparent" local:VolumeDrag.Enabled="{Binding IsSound}">
