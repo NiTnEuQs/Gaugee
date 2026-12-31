@@ -110,7 +110,7 @@
       <Border Style="{StaticResource Card}">
         <StackPanel>
           <CheckBox x:Name="AgentsOn" Content="Afficher les agents Claude Code au travail" Checked="OnChanged" Unchecked="OnChanged"
-                    ToolTip="Dans l'indicateur et le volet. Point vert : au travail ; point orange : vous attend."/>
+                    ToolTip="Dans l'indicateur et le volet. Point vert animé : au travail ; point orange : vous attend."/>
           <TextBlock x:Name="AgentStatus" TextWrapping="Wrap" FontSize="12" Margin="28,2,0,0" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
         </StackPanel>
       </Border>

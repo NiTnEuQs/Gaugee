@@ -59,12 +59,37 @@ struct DeviceInfo: View {
     }
 }
 
+/// Point d'un agent. Au travail, une onde s'en échappe ; en attente, ou si macOS est réglé pour réduire les animations, il reste fixe.
+struct AgentDot: View {
+    let agent: Agent
+    let size: CGFloat
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        Circle().fill(agent.color).frame(width: size, height: size)
+            .background {
+                if !agent.waiting && !reduceMotion {
+                    TimelineView(.animation(minimumInterval: 1 / 30)) { context in
+                        let wave = Self.wave(at: context.date)
+                        Circle().fill(agent.color).scaleEffect(wave.scale).opacity(wave.opacity)
+                    }
+                }
+            }
+    }
+
+    /// Une onde toutes les 1,5 seconde : elle grandit en s'effaçant.
+    nonisolated static func wave(at date: Date) -> (scale: Double, opacity: Double) {
+        let progress = date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1.5) / 1.5
+        return (1 + 1.2 * progress, 0.7 * (1 - progress))
+    }
+}
+
 struct AgentInfo: View {
     let agent: Agent
 
     var body: some View {
         HStack(spacing: 12) {
-            Circle().fill(agent.color).frame(width: 10, height: 10).frame(width: 24)
+            AgentDot(agent: agent, size: 10).frame(width: 24)
             VStack(alignment: .leading, spacing: 2) {
                 Text(agent.name).fontWeight(.semibold).lineLimit(1).truncationMode(.tail).help(agent.name)
                 Text(agent.details).font(.system(size: 11)).foregroundColor(.secondary).fixedSize(horizontal: false, vertical: true)
@@ -116,7 +141,7 @@ struct MainView: View {
 
                 Section {
                     Toggle("Afficher les agents Claude Code au travail", isOn: $model.settings.agents).toggleStyle(.checkbox)
-                        .help("Dans l'indicateur et le volet. Point vert : au travail ; point orange : vous attend.")
+                        .help("Dans l'indicateur et le volet. Point vert animé : au travail ; point orange : vous attend.")
                     if !model.agentStatus.isEmpty { note(model.agentStatus) }
                 } header: { title("Agents IA") }
 
