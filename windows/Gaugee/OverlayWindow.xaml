@@ -48,7 +48,7 @@
         <ItemsControl.ItemTemplate>
           <DataTemplate>
             <StackPanel Orientation="Horizontal" Margin="6,1">
-              <ContentControl Content="{Binding}" ContentTemplate="{StaticResource AgentDot}" Width="8" Height="8" Margin="0,0,6,0" VerticalAlignment="Center" Focusable="False"/>
+              <local:AgentDot Width="8" Height="8" Margin="0,0,6,0" VerticalAlignment="Center"/>
               <TextBlock Text="{Binding Name}" Foreground="White" FontSize="12" MaxWidth="130" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
             </StackPanel>
           </DataTemplate>

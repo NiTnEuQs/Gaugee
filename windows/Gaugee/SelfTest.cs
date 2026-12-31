@@ -3,7 +3,6 @@ using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
-using Ellipse = System.Windows.Shapes.Ellipse;
 
 namespace Gaugee;
 
@@ -99,7 +98,7 @@ static class SelfTest
         overlay.ShowAgents(new() { new("w", "api", "", true), new("b", "site", "", false) });
         overlay.UpdateLayout();
         double width = overlay.ActualWidth;
-        var waves = Find(overlay).ToList();
+        var dots = Find(overlay).ToList();
         var seen = new List<string>();
         bool still = true, moved = false;
         for (int i = 0; i < 5; i++)
@@ -107,20 +106,20 @@ static class SelfTest
             var frame = new DispatcherFrame();
             new DispatcherTimer(TimeSpan.FromMilliseconds(250), DispatcherPriority.Background, (t, _) => { ((DispatcherTimer)t!).Stop(); frame.Continue = false; }, Dispatcher.CurrentDispatcher).Start();
             Dispatcher.PushFrame(frame);
-            var state = waves.Select(w => (Scale: ((ScaleTransform)w.RenderTransform).ScaleX, w.Opacity)).ToList();
-            seen.Add(string.Join(" ", state.Select(s => $"{s.Scale:0.00}/{s.Opacity:0.00}")));
+            var state = dots.Select(d => d.Wave).ToList();
+            seen.Add(string.Join(" ", state.Select(s => $"{s:0.00}")));
             if (state.Count != 2) break;
-            still &= state[0] == (1, 0);
-            moved |= state[1] is { Scale: > 1.1, Opacity: > 0 and < 0.7 };
+            still &= state[0] == 0;
+            moved |= state[1] is > 0.1 and < 1;
             if (folder is not null) Save(overlay, Path.Combine(folder, $"indicateur-agents-{i + 1}.png"));
         }
         bool sameSize = overlay.ActualWidth == width;
         overlay.ShowAgents(new());
-        if (folder is not null) File.AppendAllText(Path.Combine(folder, "largeurs.txt"), $"\nanimations Windows {SystemParameters.ClientAreaAnimation}, points (taille/opacité) : {string.Join(" ; ", seen)}");
-        return waves.Count == 2 && still && moved == SystemParameters.ClientAreaAnimation && sameSize;
+        if (folder is not null) File.AppendAllText(Path.Combine(folder, "largeurs.txt"), $"\nanimations Windows {SystemParameters.ClientAreaAnimation}, ondes : {string.Join(" ; ", seen)}");
+        return dots.Count == 2 && still && moved == SystemParameters.ClientAreaAnimation && sameSize;
 
-        static IEnumerable<Ellipse> Find(DependencyObject parent) => Enumerable.Range(0, VisualTreeHelper.GetChildrenCount(parent))
-            .Select(i => VisualTreeHelper.GetChild(parent, i)).SelectMany(c => c is Ellipse { Name: "Wave" } e ? new[] { e } : Find(c));
+        static IEnumerable<AgentDot> Find(DependencyObject parent) => Enumerable.Range(0, VisualTreeHelper.GetChildrenCount(parent))
+            .Select(i => VisualTreeHelper.GetChild(parent, i)).SelectMany(c => c is AgentDot d ? new[] { d } : Find(c));
     }
 
     static void Save(Window window, string path)
